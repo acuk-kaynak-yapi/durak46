@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Durak46</string>
+    <string name="widget_aciklama">Favori durağınızdaki ilk üç yaklaşan otobüs ve en yakını için saniye sayacı</string>
+
+    <!-- Genel / navigasyon -->
+    <string name="sekme_anasayfa">Anasayfa</string>
+    <string name="sekme_harita">Harita</string>
+    <string name="baslik_yakin_duraklar">Yakın duraklar</string>
+    <string name="aksiyon_duyurular">Duyurular</string>
+    <string name="aksiyon_arama">Ara</string>
+    <string name="aksiyon_ayarlar">Ayarlar</string>
+    <string name="baslik_ayarlar">Ayarlar</string>
+    <string name="geri">Geri</string>
+    <string name="kapat">Kapat</string>
+    <string name="tekrar_dene">Tekrar dene</string>
+    <string name="tekrar_dene_sn">Tekrar dene (%1$d sn)</string>
+    <string name="veri_alinamadi">Veri alınamadı</string>
+    <string name="bilinmeyen_hata">Bilinmeyen hata</string>
+    <string name="isimsiz_durak">İsimsiz durak</string>
+    <string name="isimsiz_hat">İsimsiz hat</string>
+    <string name="kod_durak">Kod: %1$s</string>
+    <string name="yon_label">Yön: %1$s</string>
+    <string name="hat">Hat</string>
+    <string name="arac">Araç</string>
+    <string name="durak_baslik_id">Durak %1$s</string>
+    <string name="durak_no">Durak #%1$s</string>
+    <string name="kod_canli">Kod: %1$s • Canlı</string>
+    <string name="hat_baslik_id">Hat %1$d</string>
+    <string name="yon_gidis">Gidiş</string>
+    <string name="yon_donus">Dönüş</string>
+    <string name="yon_genel">Yön %1$d</string>
+    <string name="favoriden_cikar">Favoriden çıkar</string>
+    <string name="favorilere_ekle">Favorilere ekle</string>
+    <string name="hat_rozeti_isimsiz">—</string>
+
+    <!-- Ana sayfa / liste -->
+    <string name="ornek_konum_izin_yok">örnek konum: şehir merkezi (konum izni verilmedi)</string>
+    <string name="ornek_konum">örnek konum: şehir merkezi</string>
+    <string name="konum_aliniyor">Konum alınıyor…</string>
+    <string name="yakin_duraklar_getiriliyor">Yakın duraklar getiriliyor…</string>
+    <string name="bolum_favoriler">Favoriler</string>
+    <string name="alt_durak">Durak</string>
+    <string name="alt_hatlar">Hatlar</string>
+    <string name="bolum_yakin_duraklar">Yakın Duraklar</string>
+    <string name="yakin_durak_yok">Yakınınızda durak bulunamadı.</string>
+    <string name="son_kayitli_veri_yenileniyor">Son kayıtlı veri • %1$s • yenileniyor…</string>
+    <string name="bayat_veri_son_guncelleme">Bayat veri • son güncelleme %1$s</string>
+    <string name="bayat_veri_guncellenemedi_son">Bayat veri • son güncelleme %1$s • güncellenemedi: %2$s</string>
+    <string name="bayat_veri_guncellenemedi">Bayat veri • güncellenemedi: %1$s</string>
+    <string name="son_guncelleme">son güncelleme %1$s</string>
+    <string name="hava_cipi_aciklama">Hava durumu ayrıntıları</string>
+
+    <!-- Arama -->
+    <string name="baslik_arama">Arama</string>
+    <string name="nasil_giderim">Nasıl giderim?</string>
+    <string name="arama_placeholder">Hat, durak, yer yazınız</string>
+    <string name="arama_ipucu">Hat kodu (ör. H44, C30), durak adı veya yer arayın.</string>
+    <string name="araniyor">Aranıyor…</string>
+    <string name="sonuc_yok">Sonuç yok</string>
+    <string name="arama_fallback_notu">\"%1$s\" için sonuç yok; \"%2$s\" sonuçları gösteriliyor.</string>
+
+    <!-- Duyurular -->
+    <string name="duyurular_getiriliyor">Duyurular getiriliyor…</string>
+    <string name="duyuru_yok">Şu an yayınlanmış duyuru yok.</string>
+    <string name="duyuru">Duyuru</string>
+
+    <!-- Durak detayı -->
+    <string name="yaklasin_bildir">Yaklaşınca bildir</string>
+    <string name="dakika_kisa">%1$d dk</string>
+    <string name="kesin_alarm_uyari">Kesin alarm izni yok, bildirim gecikebilir.</string>
+    <string name="ayarlara_git">Ayarlara git</string>
+    <string name="yaklasin_bildir_aciklama">Kesin alarm izniyle arka planda da çalışır; arka plan kontrolü ~15 dk\'dadır. Uygulama zorla kapatılırsa çalmaz.</string>
+    <string name="kesin_alarm_baslik">Kesin alarm izni</string>
+    <string name="kesin_alarm_dialog">Kesin alarm izni yok, bildirim gecikebilir. Ayarlardan Durak46 için \"Alarm ve hatırlatıcılar\" iznini açabilirsiniz.</string>
+    <string name="vazgec">Vazgeç</string>
+    <string name="veri_alinamadi_hata">Veri alınamadı: %1$s</string>
+    <string name="canli_dakikalar_getiriliyor">Canlı dakikalar getiriliyor…</string>
+    <string name="bu_durak_yaklasan_yok">Bu durakta şu an yaklaşan otobüs görünmüyor.</string>
+    <string name="kalan_label">Kalan: %1$s • %2$s</string>
+    <string name="plaka_label">Plaka: %1$s</string>
+    <string name="hat_bilgisi_yok">Hat bilgisi yok</string>
+    <string name="az_once_gecti">az önce geçti</string>
+
+    <!-- Hat detayı -->
+    <string name="haritada_goster">Haritada göster</string>
+    <string name="duraklar_sayili">Duraklar (%1$d)</string>
+    <string name="duraklar">Duraklar</string>
+    <string name="duraklar_getiriliyor">Duraklar getiriliyor…</string>
+    <string name="durak_bilgisi_yok">Bu hat için durak bilgisi bulunamadı.</string>
+    <string name="canli_araclar">Canlı Araçlar</string>
+    <string name="su_an_arac">şu an %1$d araç</string>
+    <string name="son_basarili_arac">Son başarılı araç verisi gösteriliyor (çevrimdışı/önbellek).</string>
+    <string name="bayat_araclar">Bayat veri • araçlar güncellenemedi: %1$s</string>
+    <string name="araclar_getiriliyor">Araçlar getiriliyor…</string>
+    <string name="arac_bilgisi_alinamadi">Araç bilgisi alınamadı: %1$s Yaklaşık 15 sn içinde tekrar denenecek.</string>
+    <string name="tarifeden_tahmin">Tarifeden tahmin • %1$s</string>
+    <string name="sonraki_kalkis">Sonraki kalkış: %1$s (tahmini; canlı araç konumu değil)</string>
+    <string name="bugun_kalkis_yok">Bugün için tarifede başka kalkış kalmadı</string>
+    <string name="kaynak_label">Kaynak: %1$s</string>
+    <string name="arac_gorunmuyor">Şu an araç görünmüyor</string>
+    <string name="arac_hiz">%1$.0f km/sa</string>
+    <string name="konum_yok">Konum yok</string>
+    <string name="sonraki_durak">Sonraki durak: %1$s</string>
+    <string name="hedefe_kalan">Hedef durağa kalan: %1$s</string>
+    <string name="secili_ilerleme">Seçili • ilerleme çubuğu durakların üstünde gösteriliyor</string>
+    <string name="onceki_konum">Önceki: %1$s • Konum: %2$s</string>
+    <string name="ilerleme_baslik">İlerleme • %1$s</string>
+    <string name="siradaki_durak">Sıradaki durak: %1$s</string>
+    <string name="sefer_saatleri">Sefer Saatleri</string>
+    <string name="sefer_saatleri_getiriliyor">Sefer saatleri getiriliyor…</string>
+    <string name="sefer_saati_yok">Sefer saati bulunamadı.</string>
+    <string name="bu_gun_sefer_yok">Bu gün için sefer saati yok.</string>
+    <string name="gun_hafta_ici">Hafta içi</string>
+    <string name="gun_cumartesi">Cumartesi</string>
+    <string name="gun_pazar">Pazar</string>
+    <string name="tarife_kaynak_model">çevrimdışı model %1$s</string>
+    <string name="tarife_kaynak_api">sefer saatleri (API)</string>
+
+    <!-- Yolculuk -->
+    <string name="baslangic">Başlangıç</string>
+    <string name="varis">Varış</string>
+    <string name="durak_ara_ornek">Durak ara (ör. ULU)</string>
+    <string name="arama_basarisiz">Arama başarısız: %1$s</string>
+    <string name="durak_bulunamadi">Durak bulunamadı.</string>
+    <string name="yer_degistir">⇅ Yer değiştir</string>
+    <string name="yol_bul">Yol bul</string>
+    <string name="ayni_durak_olamaz">Başlangıç ve varış aynı durak olamaz.</string>
+    <string name="yol_araniyor">Yol aranıyor…</string>
+    <string name="yol_bulunamadi">Yol bulunamadı: %1$s</string>
+    <string name="alternatif_yok">Bu iki durak arasında alternatif bulunamadı.</string>
+    <string name="oneriler">Öneriler (%1$d)</string>
+    <string name="degistir">Değiştir</string>
+    <string name="sure_dk">%1$d dk</string>
+    <string name="aktarmasiz">Aktarmasız</string>
+    <string name="aktarma">%1$d aktarma</string>
+    <string name="yurume_bilgi">Yürüme: %1$d m</string>
+    <string name="bekleme_bilgi">Bekleme: %1$d dk</string>
+    <string name="mesafe_bilgi">Mesafe: %1$d m</string>
+    <string name="ucret_bilgi">Ücret: %1$s ₺</string>
+    <string name="yurume">Yürüme</string>
+    <string name="durak_sayisi_bilgi">%1$d durak</string>
+
+    <!-- Harita -->
+    <string name="hat_sekli_getiriliyor">Hat şekli getiriliyor…</string>
+    <string name="hat_sekli_bulunamadi">Hat şekli verisi bulunamadı.</string>
+    <string name="hat_sekli_alinamadi">Hat şekli alınamadı: %1$s</string>
+    <string name="hat_duraklari_alinamadi">Hat durakları alınamadı: %1$s</string>
+    <string name="araclar_alinamadi_15">Araçlar alınamadı: %1$s • 15 sn içinde yeniden denenecek.</string>
+    <string name="duraklar_icin_yakinlastir">Duraklar için haritayı yakınlaştırın.</string>
+    <string name="bayat_duraklar_guncellenemedi">Bayat veri • duraklar güncellenemedi: %1$s</string>
+    <string name="duraklar_alinamadi">Duraklar alınamadı: %1$s</string>
+    <string name="bolgede_durak_yok">Bu bölgede durak bulunamadı.</string>
+    <string name="konumuma_git">Konumuma git</string>
+    <string name="arac_sayisi_harita">%1$d araç</string>
+    <string name="harita_yuklenemedi">Harita yüklenemedi.</string>
+    <string name="harita_yuklenemedi_detay">Harita yüklenemedi: %1$s</string>
+    <string name="harita_katmanlari_yuklenemedi">Harita katmanları yüklenemedi.</string>
+    <string name="harita_stili_yuklenemedi">Harita stili yüklenemedi. İnternet bağlantınızı kontrol edin.</string>
+    <string name="arac_no">Araç no: %1$s</string>
+    <string name="harita_onceki_sonraki">Sonraki: %1$s • Önceki: %2$s</string>
+    <string name="hedefe_kalan_tilde">Hedef durağa ~%1$s</string>
+    <string name="harita_attribution">© OpenStreetMap contributors © OpenFreeMap</string>
+    <string name="harita_kuzey">K</string>
+    <string name="takip_et">Otobüsü takip et</string>
+    <string name="takip_devam">Takip ediliyor • bırakmak için dokun</string>
+    <string name="ek_hat_limit">Aynı anda en fazla %1$d ek hat gösterilebilir.</string>
+
+    <!-- Süreler -->
+    <string name="sure_sn">%1$d sn</string>
+    <string name="sure_dk_sn">%1$d dk %2$d sn</string>
+    <string name="sure_simdi">şimdi</string>
+
+    <!-- Hata mesajları -->
+    <string name="hata_429">Çok fazla istek (HTTP 429). %1$d sn sonra tekrar denenecek.</string>
+    <string name="hata_5xx">Sunucu geçici olarak yanıt veremiyor (HTTP %1$d).</string>
+    <string name="hata_http">İstek reddedildi (HTTP %1$d).</string>
+    <string name="hata_baglanti">Bağlantı hatası. İnternet bağlantınızı kontrol edin.</string>
+    <string name="hata_cozumleme">Sunucu yanıtı okunamadı (veri biçimi beklenmedik).</string>
+    <string name="hata_beklenmeyen">Beklenmeyen hata (%1$s).</string>
+
+    <!-- Widget -->
+    <string name="widget_favori_durak">Favori durak</string>
+    <string name="widget_favori_aciklama">Favori duraklarınızdan ilki</string>
+    <string name="widget_otobus_getiriliyor">Otobüsler getiriliyor…</string>
+    <string name="widget_yaklasan_yok">Yaklaşan otobüs görünmüyor</string>
+    <string name="widget_favori_ekle">Favori durak ekle</string>
+    <string name="widget_son_guncelleme">son güncelleme %1$s</string>
+    <string name="widget_dk">%1$d dk</string>
+    <string name="widget_simdi">şimdi</string>
+
+    <!-- Bildirim -->
+    <string name="bildirim_kanal_adi">Yaklaşınca bildir</string>
+    <string name="bildirim_kanal_aciklama">Favori durağa yaklaşan otobüs için ön plan bildirimi</string>
+    <string name="bildirim_baslik">Yaklaşınca bildir</string>
+    <string name="bildirim_metin_hatli">%1$s: %2$s hattı ~%3$d dk içinde yaklaşıyor (eşik: %4$d dk)</string>
+    <string name="bildirim_metin">%1$s: ~%2$d dk içinde yaklaşıyor (eşik: %3$d dk)</string>
+
+    <!-- Ayarlar -->
+    <string name="ayarlar_tema">Tema</string>
+    <string name="tema_lacivert_gece">Lacivert Gece</string>
+    <string name="tema_saf_gece">Saf Gece</string>
+    <string name="tema_acik_mavi">Açık Mavi</string>
+    <string name="tema_turkuaz">Turkuaz</string>
+    <string name="tema_mor_aksam">Mor Akşam</string>
+    <string name="tema_orman_yesili">Orman Yeşili</string>
+    <string name="ayarlar_dil">Dil</string>
+    <string name="dil_tr">Türkçe</string>
+    <string name="dil_en">İngilizce</string>
+    <string name="ayarlar_cevrimdisi">Çevrimdışı Veri</string>
+    <string name="cevrimdisi_ozet">Model: %1$s • Boyut: %2$s • Güncelleme: %3$s</string>
+    <string name="cevrimdisi_yok">Henüz indirilmiş çevrimdışı model yok.</string>
+    <string name="cevrimdisi_indir">Şimdi indir/güncelle</string>
+    <string name="cevrimdisi_oto">Otomatik yenileme</string>
+    <string name="cevrimdisi_indiriliyor">İndiriliyor…</string>
+    <string name="cevrimdisi_hata">Çevrimdışı model güncellenemedi.</string>
+    <string name="ayarlar_hava">Hava Durumu</string>
+    <string name="hava_7gun">7 Günlük Tahmin</string>
+    <string name="hava_guncelleme">Son güncelleme: %1$s</string>
+    <string name="hava_konum_kayitli">Konum: kayıtlı son konum</string>
+    <string name="hava_konum_merkez">Konum: şehir merkezi</string>
+    <string name="hava_yenile">Şimdi yenile</string>
+    <string name="hava_oto">Her pazar otomatik indir</string>
+    <string name="hava_veri_yok">Henüz hava durumu verisi yok.</string>
+    <string name="hava_yukleniyor">Hava durumu getiriliyor…</string>
+    <string name="hava_hata">Hava durumu güncellenemedi.</string>
+    <string name="hava_yagis">%1$d%% yağış</string>
+    <string name="hava_max_min">%1$s° / %2$s°</string>
+    <string name="hava_max_min_etiketli">En yüksek %1$s° / En düşük %2$s°</string>
+    <string name="hava_durum_acik">Açık</string>
+    <string name="hava_durum_az_bulutlu">Az bulutlu</string>
+    <string name="hava_durum_parcali">Parçalı bulutlu</string>
+    <string name="hava_durum_kapali">Kapalı</string>
+    <string name="hava_durum_sis">Sisli</string>
+    <string name="hava_durum_cirpinti">Çisenti</string>
+    <string name="hava_durum_donuk_cirpinti">Dondurucu çisenti</string>
+    <string name="hava_durum_yagmur">Yağmurlu</string>
+    <string name="hava_durum_donuk_yagmur">Dondurucu yağmur</string>
+    <string name="hava_durum_kar">Kar</string>
+    <string name="hava_durum_saganak">Sağanak</string>
+    <string name="hava_durum_kar_saganagi">Kar sağanağı</string>
+    <string name="hava_durum_firtina">Fırtına</string>
+    <string name="hava_durum_dolu_firtina">Dolu fırtınası</string>
+    <string name="hava_durum_bilinmiyor">Bilinmiyor</string>
+    <string name="hava_gun_bugun">Bugün</string>
+</resources>

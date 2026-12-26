@@ -1,0 +1,26 @@
+# Android SDK / Gradle / derleme çıktıları (proje içi taşınabilir kurulum)
+.android-sdk/
+.gradle-home/
+.gradle/
+.kotlin/
+.portable/
+build/
+app/build/
+local.properties
+
+# İmza dosyaları — ASLA commitlenmez
+*.keystore
+*.jks
+debug.keystore
+
+# IDE / araç dosyaları
+*.iml
+.idea/
+.vscode/
+.cxx/
+.externalNativeBuild/
+captures/
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db

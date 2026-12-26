@@ -1,0 +1,3959 @@
+package com.huseyin.durak46
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+internal const val POLL_ARALIGI_MS = 15_000L
+private const val EN_KISA_BEKLEME_MS = 15L
+private const val EN_UZUN_BEKLEME_MS = 60L
+private const val ARAMA_GECIKME_MS = 300L
+
+private val C_FALLBACK_REGEX = Regex("^[Cc]/?(\\d+)$")
+
+private enum class KokSekme { ANASAYFA, HARITA }
+
+private enum class GunTipi(@StringRes val etiketRes: Int) {
+    HAFTA_ICI(R.string.gun_hafta_ici),
+    CUMARTESI(R.string.gun_cumartesi),
+    PAZAR(R.string.gun_pazar),
+}
+
+private sealed interface Ekran {
+    data object Liste : Ekran
+    data object Arama : Ekran
+    data object Duyurular : Ekran
+    data object Yolculuk : Ekran
+    data object Ayarlar : Ekran
+    data class Detay(val stop: NearbyStop) : Ekran
+    data class HatDetay(
+        val lineId: Int,
+        val code: String,
+        val name: String,
+        val direction: Int,
+        val directionName: String,
+        val otherDirectionId: Int? = null,
+        val otherDirection: Int? = null,
+        val otherName: String? = null,
+        val otherDirectionName: String? = null,
+    ) : Ekran
+}
+
+private sealed interface ListeDurumu {
+    data object Yukleniyor : ListeDurumu
+    data class Basarili(
+        val duraklar: List<NearbyStop>,
+        val sonGuncellemeMs: Long? = null,
+        val bayatEtiket: String? = null,
+    ) : ListeDurumu
+    data class Hata(val mesaj: String) : ListeDurumu
+}
+
+private sealed interface DuyurularDurumu {
+    data object Yukleniyor : DuyurularDurumu
+    data class Basarili(val duyurular: List<Duyuru>) : DuyurularDurumu
+    data class Hata(val mesaj: String) : DuyurularDurumu
+}
+
+private sealed interface YolDurumu {
+    data object Bos : YolDurumu
+    data object Yukleniyor : YolDurumu
+    data class Basarili(val alternatifler: List<YolAlternatifi>) : YolDurumu
+    data class Hata(val mesaj: String) : YolDurumu
+}
+
+private enum class YolAlani { BASLANGIC, VARIS }
+
+private sealed interface AramaDurumu {
+    data object Bos : AramaDurumu
+    data object Yukleniyor : AramaDurumu
+    data class Hata(val mesaj: String) : AramaDurumu
+    data class Sonuc(
+        val hatlar: List<LineSummary>,
+        val duraklar: List<SearchStop>,
+        val not: String? = null,
+    ) : AramaDurumu
+}
+
+/**
+ * Uygulama kökü: tek DurakApi örneği (MainActivity'den), konum izni + tek seferlik konum,
+ * yakın durakların ilk yüklemesi, arama (300 ms debounce), favoriler (cihaz içi) ve
+ * liste ↔ arama ↔ durak detayı ↔ hat detayı gezinmesi burada yönetilir.
+ */
+@Composable
+internal fun Durak46Uygulama(
+    api: DurakApi,
+    tema: DurakTemasi = DurakTemasi.varsayilan,
+    dil: Dil = Dil.TR,
+    onTemaSec: (DurakTemasi) -> Unit = {},
+    onDilSec: (Dil) -> Unit = {},
+) {
+    val context = LocalContext.current
+    var ayarlarHavaOdak by remember { mutableStateOf(false) }
+    var havaVerisi by remember { mutableStateOf<HavaVerisi?>(null) }
+    val kapsam = rememberCoroutineScope()
+    val favoriDeposu = remember { FavoriDeposu(context) }
+
+    var ekran by remember { mutableStateOf<Ekran>(Ekran.Liste) }
+    val geriYigin = remember { mutableStateListOf<Ekran>() }
+
+    // Kök sekmeler (Anasayfa/Harita); alt ekranlar (Arama/Detay/HatDetay) bu kökün üstünde.
+    var kokSekme by rememberSaveable { mutableStateOf(KokSekme.ANASAYFA) }
+    var haritaHatBaglami by remember { mutableStateOf<HaritaHatBaglami?>(null) }
+    var hatBaglamiYerlesti by remember { mutableStateOf(false) }
+    var haritaEkHatlar by remember { mutableStateOf<List<HaritaHatBaglami>>(emptyList()) }
+    var haritaLat by rememberSaveable { mutableDoubleStateOf(Double.NaN) }
+    var haritaLng by rememberSaveable { mutableDoubleStateOf(Double.NaN) }
+    var haritaZoom by rememberSaveable { mutableDoubleStateOf(Double.NaN) }
+    var seciliHaritaDurakId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun git(hedef: Ekran) {
+        geriYigin.add(ekran)
+        ekran = hedef
+    }
+
+    fun geri() {
+        ekran = if (geriYigin.isNotEmpty()) geriYigin.removeAt(geriYigin.lastIndex) else Ekran.Liste
+    }
+
+    fun kokSekmeSec(hedef: KokSekme) {
+        kokSekme = hedef
+        haritaHatBaglami = null
+        hatBaglamiYerlesti = false
+        haritaEkHatlar = emptyList()
+        ekran = Ekran.Liste
+        geriYigin.clear()
+    }
+
+    fun haritadaGoster(hat: Ekran.HatDetay) {
+        haritaHatBaglami = HaritaHatBaglami(
+            lineId = hat.lineId,
+            code = hat.code,
+            name = hat.name,
+            direction = hat.direction,
+            directionName = hat.directionName,
+        )
+        hatBaglamiYerlesti = false
+        kokSekme = KokSekme.HARITA
+        ekran = Ekran.Liste
+        geriYigin.clear()
+    }
+
+    var konum by remember { mutableStateOf<KonumSonucu?>(null) }
+    var listeDeneme by remember { mutableIntStateOf(0) }
+    var listeDurumu by remember { mutableStateOf<ListeDurumu>(ListeDurumu.Yukleniyor) }
+    var duyurularDeneme by remember { mutableIntStateOf(0) }
+    var duyurularDurumu by remember { mutableStateOf<DuyurularDurumu>(DuyurularDurumu.Yukleniyor) }
+
+    var favoriler by remember { mutableStateOf(FavoriVerisi()) }
+    var favorilerYuklendi by remember { mutableStateOf(false) }
+
+    var aramaSorgu by remember { mutableStateOf("") }
+    var aramaDeneme by remember { mutableIntStateOf(0) }
+    var aramaDurumu by remember { mutableStateOf<AramaDurumu>(AramaDurumu.Bos) }
+
+    fun durakFavoriDegistir(stop: NearbyStop) {
+        val id = stop.busStopId.trim()
+        if (id.isEmpty()) return
+        val mevcut = favoriler.stops.any { it.id == id }
+        favoriler = if (mevcut) {
+            DurakAlarmYonetici.iptal(context, id)
+            favoriler.copy(stops = favoriler.stops.filterNot { it.id == id })
+        } else {
+            favoriler.copy(
+                stops = favoriler.stops + FavoriDurak(
+                    id = id,
+                    code = stop.busStopCode,
+                    name = stop.busStopName,
+                ),
+            )
+        }
+    }
+
+    fun favoriHatKaldir(fav: FavoriHat) {
+        favoriler = favoriler.copy(lines = favoriler.lines.filterNot { it.id == fav.id })
+    }
+
+    fun durakAlarmAyarla(stopId: String, dakika: Int?) {
+        val temizId = stopId.trim()
+        favoriler = favoriler.copy(
+            stops = favoriler.stops.map {
+                if (it.id == temizId) it.copy(yaklasinBildirimDk = dakika) else it
+            },
+        )
+        if (dakika == null) DurakAlarmYonetici.iptal(context, temizId)
+    }
+
+    fun hatFavoriDegistir(hat: Ekran.HatDetay) {
+        if (hat.lineId == 0) return
+        val mevcut = favoriler.lines.any { it.id == hat.lineId }
+        favoriler = if (mevcut) {
+            favoriler.copy(lines = favoriler.lines.filterNot { it.id == hat.lineId })
+        } else {
+            favoriler.copy(
+                lines = favoriler.lines + FavoriHat(
+                    id = hat.lineId,
+                    code = hat.code,
+                    name = hat.name,
+                    direction = hat.direction,
+                    directionName = hat.directionName,
+                ),
+            )
+        }
+    }
+
+    fun hatDetayAc(line: LineSummary, tumHatlar: List<LineSummary>) {
+        val es = tumHatlar.firstOrNull {
+            it.id != line.id && it.code.equals(line.code, ignoreCase = true)
+        }
+        git(
+            Ekran.HatDetay(
+                lineId = line.id,
+                code = line.code,
+                name = line.name,
+                direction = line.direction,
+                directionName = line.directionName,
+                otherDirectionId = es?.id,
+                otherDirection = es?.direction,
+                otherName = es?.name,
+                otherDirectionName = es?.directionName,
+            ),
+        )
+    }
+
+    val izinLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { sonuc ->
+        val verildi = sonuc.values.any { it } || konumIzniVar(context)
+        kapsam.launch {
+            konum = if (verildi) {
+                konumBul(context)
+            } else {
+                KonumSonucu.sehirMerkezi(izinYok = true)
+            }
+        }
+    }
+
+    // İzin iste (FINE + COARSE) → izin varsa doğrudan konumu çöz. İstek yalnızca bir kez.
+    LaunchedEffect(Unit) {
+        if (konumIzniVar(context)) {
+            konum = konumBul(context)
+        } else {
+            izinLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+
+    // Yakın duraklar: konum belli olunca çekilir; "Tekrar dene" denemeyi artırır.
+    // İlk açılışta cacheDir/lastgood son-veri snapshot'ı varsa anında gösterilip arkadan tazelenir;
+    // tazeleme hata verirse mevcut veri "Bayat veri • ..." etiketiyle korunur.
+    LaunchedEffect(konum, listeDeneme) {
+        val k = konum ?: return@LaunchedEffect
+        var mevcut = listeDurumu as? ListeDurumu.Basarili
+        if (mevcut == null) {
+            listeDurumu = ListeDurumu.Yukleniyor
+            val snap = api.nearbySnapshot(k.latitude, k.longitude)
+            if (snap != null) {
+                val zaman = snap.meta.zamanMs()
+                mevcut = ListeDurumu.Basarili(
+                    duraklar = snap.data,
+                    sonGuncellemeMs = zaman,
+                    bayatEtiket = context.getString(
+                        R.string.son_kayitli_veri_yenileniyor,
+                        saatMetni(zaman, dil.locale()),
+                    ),
+                )
+                listeDurumu = mevcut
+            }
+        }
+        try {
+            val sonuc = api.nearbyStops(k.latitude, k.longitude)
+            listeDurumu = ListeDurumu.Basarili(
+                duraklar = sonuc.data,
+                sonGuncellemeMs = sonuc.meta.zamanMs(),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val hata = apiHataMetni(context, e)
+            listeDurumu = if (mevcut != null) {
+                val zaman = mevcut.sonGuncellemeMs
+                val etiket = if (zaman != null) {
+                    context.getString(
+                        R.string.bayat_veri_guncellenemedi_son,
+                        saatMetni(zaman, dil.locale()),
+                        hata,
+                    )
+                } else {
+                    context.getString(R.string.bayat_veri_guncellenemedi, hata)
+                }
+                mevcut.copy(bayatEtiket = etiket)
+            } else {
+                ListeDurumu.Hata(hata)
+            }
+        }
+    }
+
+    // Duyurular ekranı açıkken yüklenir; bellek cache (5 dk) sayesinde geri dönüşler ucuzdur.
+    LaunchedEffect(ekran, duyurularDeneme) {
+        if (ekran != Ekran.Duyurular) return@LaunchedEffect
+        duyurularDurumu = DuyurularDurumu.Yukleniyor
+        duyurularDurumu = try {
+            DuyurularDurumu.Basarili(api.announcements().data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DuyurularDurumu.Hata(apiHataMetni(context, e))
+        }
+    }
+
+    // Çevrimdışı model: yalnız ön planda, süreç başına bir kez meta kontrolü; sha değiştiyse indirir.
+    // Ayarlar > Çevrimdışı Veri > Otomatik yenileme kapalıysa açılışta meta kontrolü yapılmaz.
+    LaunchedEffect(Unit) {
+        if (!AyarlarDeposu.cevrimdisiOto(context)) return@LaunchedEffect
+        try {
+            OfflineModelDeposu.guncelleBirKez(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Model indirilemezse sessizce mevcut/önbellek model kullanılır.
+        }
+    }
+
+    // Hava durumu önbelleği (cacheDir/weather.json) liste/ayarlar görünür olduğunda okunur.
+    LaunchedEffect(ekran) {
+        if (ekran == Ekran.Liste || ekran == Ekran.Ayarlar) {
+            havaVerisi = withContext(Dispatchers.IO) { DurakHavaDeposu.oku(context) }
+        }
+    }
+
+    // Favorileri cihazdan yükle (IO); yükleme bitmeden yazma yapılmaz.
+    LaunchedEffect(Unit) {
+        favoriler = favoriDeposu.oku()
+        favorilerYuklendi = true
+    }
+    // Her değişiklikte diske yaz; widget varsa favori başlığını anında güncelle ve tazeleme iste.
+    LaunchedEffect(favoriler, favorilerYuklendi) {
+        if (favorilerYuklendi) {
+            favoriDeposu.yaz(favoriler)
+            DurakWidgetYonetici.favorilerDegisti(context, favoriler)
+        }
+    }
+
+    // Arama: 300 ms debounce; sorgu değişince önceki istek (delay veya HTTP çağrısı) iptal edilir.
+    // Sorgu ham hâliyle (yalnız trim) API'ye gider; harf/rakam normalizasyonu YAPILMAZ.
+    LaunchedEffect(aramaSorgu, aramaDeneme) {
+        val ham = aramaSorgu.trim()
+        if (ham.isEmpty()) {
+            aramaDurumu = AramaDurumu.Bos
+            return@LaunchedEffect
+        }
+        delay(ARAMA_GECIKME_MS)
+        aramaDurumu = AramaDurumu.Yukleniyor
+        try {
+            val ilk = api.search(ham)
+            var hatlar = ilk.data.busLines
+            var duraklar = ilk.data.busStops
+            var not: String? = null
+            if (hatlar.isEmpty() && duraklar.isEmpty()) {
+                // Tek fallback: C30 / C/30 → B/30C
+                val alternatif = cFallbackSorgusu(ham)
+                if (alternatif != null) {
+                    val yedek = api.search(alternatif)
+                    if (yedek.data.busLines.isNotEmpty() || yedek.data.busStops.isNotEmpty()) {
+                        hatlar = yedek.data.busLines
+                        duraklar = yedek.data.busStops
+                        not = context.getString(R.string.arama_fallback_notu, ham, alternatif)
+                    }
+                }
+            }
+            aramaDurumu = AramaDurumu.Sonuc(hatlar = hatlar, duraklar = duraklar, not = not)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            aramaDurumu = AramaDurumu.Hata(apiHataMetni(context, e))
+        }
+    }
+
+    BackHandler(enabled = ekran != Ekran.Liste) { geri() }
+
+    Scaffold(
+        containerColor = Lacivert,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            // Alt navigasyon yalnızca kök ekranda (Anasayfa/Harita); detay/arama/hat tam ekran kalır.
+            if (ekran == Ekran.Liste) {
+                NavigationBar(
+                    containerColor = UstBarRengi,
+                    tonalElevation = 0.dp,
+                ) {
+                    val renkler = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Palet.birincilUzeri,
+                        selectedTextColor = Palet.birincilUzeri,
+                        indicatorColor = Mavi,
+                        unselectedIconColor = SolukMetin,
+                        unselectedTextColor = SolukMetin,
+                    )
+                    NavigationBarItem(
+                        selected = kokSekme == KokSekme.ANASAYFA,
+                        onClick = { kokSekmeSec(KokSekme.ANASAYFA) },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.sekme_anasayfa)) },
+                        label = { Text(stringResource(R.string.sekme_anasayfa)) },
+                        colors = renkler,
+                    )
+                    NavigationBarItem(
+                        selected = kokSekme == KokSekme.HARITA,
+                        onClick = { kokSekmeSec(KokSekme.HARITA) },
+                        icon = { Icon(Icons.Filled.Place, contentDescription = stringResource(R.string.sekme_harita)) },
+                        label = { Text(stringResource(R.string.sekme_harita)) },
+                        colors = renkler,
+                    )
+                }
+            }
+        },
+    ) { altPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(altPadding)
+                .consumeWindowInsets(altPadding),
+        ) {
+            when (val aktif = ekran) {
+                is Ekran.Liste -> if (kokSekme == KokSekme.ANASAYFA) {
+                    DurakListeEkrani(
+                        konum = konum,
+                        durum = listeDurumu,
+                        favoriler = favoriler,
+                        onTekrarDene = { listeDeneme++ },
+                        onAramaAc = { git(Ekran.Arama) },
+                        onDuyurularAc = { git(Ekran.Duyurular) },
+                        onAyarlarAc = { ayarlarHavaOdak = false; git(Ekran.Ayarlar) },
+                        havaVerisi = havaVerisi,
+                        onHavaAc = { ayarlarHavaOdak = true; git(Ekran.Ayarlar) },
+                        onDurakSec = { stop -> git(Ekran.Detay(stop)) },
+                        onFavoriDurakToggle = { stop -> durakFavoriDegistir(stop) },
+                        onFavoriHatSec = { fav ->
+                            git(
+                                Ekran.HatDetay(
+                                    lineId = fav.id,
+                                    code = fav.code,
+                                    name = fav.name,
+                                    direction = fav.direction,
+                                    directionName = fav.directionName,
+                                ),
+                            )
+                        },
+                        onFavoriHatKaldir = { fav -> favoriHatKaldir(fav) },
+                    )
+                } else {
+                    // MapLibre MapView HaritaEkrani içinde remember ile yaratılır; sekmeden
+                    // veya bu ekrandan çıkınca yaşam döngüsüyle birlikte onDestroy edilir.
+                    HaritaEkrani(
+                        api = api,
+                        tema = tema,
+                        konum = konum,
+                        ilkMerkezLat = haritaLat,
+                        ilkMerkezLng = haritaLng,
+                        ilkZoom = haritaZoom,
+                        hatBaglami = haritaHatBaglami,
+                        tumFavoriHatlar = favoriler.lines.map { fav ->
+                            HaritaHatBaglami(
+                                lineId = fav.id,
+                                code = fav.code,
+                                name = fav.name,
+                                direction = fav.direction,
+                                directionName = fav.directionName,
+                            )
+                        },
+                        ekHatlar = haritaEkHatlar,
+                        onEkHatToggle = { hat ->
+                            val anahtar = ekHatAnahtari(hat)
+                            haritaEkHatlar = if (haritaEkHatlar.any { ekHatAnahtari(it) == anahtar }) {
+                                haritaEkHatlar.filterNot { ekHatAnahtari(it) == anahtar }
+                            } else {
+                                (haritaEkHatlar + hat).take(4)
+                            }
+                        },
+                        seciliDurakId = seciliHaritaDurakId,
+                        hatBaglamiYerlesti = hatBaglamiYerlesti,
+                        onDurakSec = { stop -> git(Ekran.Detay(stop)) },
+                        onDurakSecildi = { id -> seciliHaritaDurakId = id },
+                        onGorunumKaydet = { gorunum ->
+                            haritaLat = gorunum.merkezLat
+                            haritaLng = gorunum.merkezLng
+                            haritaZoom = gorunum.zoomDouble
+                        },
+                        onBaglamYerlesti = { hatBaglamiYerlesti = true },
+                        onHatBaglamiKapat = {
+                            haritaHatBaglami = null
+                            hatBaglamiYerlesti = false
+                        },
+                    )
+                }
+
+                is Ekran.Arama -> DurakAramaEkrani(
+                    sorgu = aramaSorgu,
+                    onSorguDegis = { aramaSorgu = it },
+                    durum = aramaDurumu,
+                    onGeri = { geri() },
+                    onTekrarDene = { aramaDeneme++ },
+                    onYolculukAc = { git(Ekran.Yolculuk) },
+                    onHatSec = { line ->
+                        val hatlar = (aramaDurumu as? AramaDurumu.Sonuc)?.hatlar.orEmpty()
+                        hatDetayAc(line, hatlar)
+                    },
+                    onDurakSec = { stop -> git(Ekran.Detay(stop.toNearbyStop())) },
+                )
+
+                is Ekran.Duyurular -> DurakDuyurularEkrani(
+                    durum = duyurularDurumu,
+                    onGeri = { geri() },
+                    onTekrarDene = { duyurularDeneme++ },
+                )
+
+                is Ekran.Ayarlar -> DurakAyarlarEkrani(
+                    tema = tema,
+                    dil = dil,
+                    onTemaSec = onTemaSec,
+                    onDilSec = onDilSec,
+                    havaOdak = ayarlarHavaOdak,
+                    onGeri = { geri() },
+                )
+
+                is Ekran.Yolculuk -> DurakYolculukEkrani(
+                    api = api,
+                    onGeri = { geri() },
+                )
+
+                is Ekran.Detay -> {
+                    val favoriDurak = favoriler.stops.firstOrNull { it.id == aktif.stop.busStopId.trim() }
+                    DurakDetayEkrani(
+                        api = api,
+                        stop = aktif.stop,
+                        favoriMi = favoriDurak != null,
+                        alarmDk = favoriDurak?.yaklasinBildirimDk,
+                        onAlarmDegistir = { dk -> durakAlarmAyarla(aktif.stop.busStopId, dk) },
+                        onFavoriToggle = { durakFavoriDegistir(aktif.stop) },
+                        onGeri = { geri() },
+                    )
+                }
+
+                is Ekran.HatDetay -> DurakHatDetayEkrani(
+                    api = api,
+                    hat = aktif,
+                    favoriMi = favoriler.lines.any { it.id == aktif.lineId },
+                    onFavoriToggle = { hatFavoriDegistir(aktif) },
+                    onYonDegistir = { yeni -> ekran = yeni },
+                    onDurakSec = { stop -> git(Ekran.Detay(stop)) },
+                    onHaritadaGoster = { haritadaGoster(aktif) },
+                    onGeri = { geri() },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakListeEkrani(
+    konum: KonumSonucu?,
+    durum: ListeDurumu,
+    favoriler: FavoriVerisi,
+    onTekrarDene: () -> Unit,
+    onAramaAc: () -> Unit,
+    onDuyurularAc: () -> Unit,
+    onAyarlarAc: () -> Unit,
+    havaVerisi: HavaVerisi?,
+    onHavaAc: () -> Unit,
+    onDurakSec: (NearbyStop) -> Unit,
+    onFavoriDurakToggle: (NearbyStop) -> Unit,
+    onFavoriHatSec: (FavoriHat) -> Unit,
+    onFavoriHatKaldir: (FavoriHat) -> Unit,
+) {
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            color = MetinRengi,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.baslik_yakin_duraklar),
+                            color = AcikMavi,
+                            fontSize = 12.sp,
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onDuyurularAc) {
+                        Text(
+                            text = stringResource(R.string.aksiyon_duyurular),
+                            color = AcikMavi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    IconButton(onClick = onAramaAc) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = stringResource(R.string.aksiyon_arama),
+                            tint = MetinRengi,
+                        )
+                    }
+                    IconButton(onClick = onAyarlarAc) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.aksiyon_ayarlar),
+                            tint = MetinRengi,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            if (konum?.ornekKonum == true) {
+                BildirimCubugu(
+                    metin = if (konum.izinYok) {
+                        stringResource(R.string.ornek_konum_izin_yok)
+                    } else {
+                        stringResource(R.string.ornek_konum)
+                    },
+                    renk = UyariSari,
+                    arkaPlan = Palet.uyariArkaPlan,
+                )
+            }
+
+            val bugunHava = havaVerisi?.gunler?.firstOrNull()
+            if (bugunHava != null) {
+                val tur = havaTuru(bugunHava.kod)
+                Surface(
+                    color = PanelRengi,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .clickable(
+                            onClickLabel = stringResource(R.string.hava_cipi_aciklama),
+                            onClick = onHavaAc,
+                        ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(text = havaTuruSimge(tur), fontSize = 14.sp)
+                        Text(
+                            text = stringResource(havaTuruMetinRes(tur)),
+                            color = MetinRengi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.hava_max_min,
+                                sicaklikMetni(bugunHava.maxC),
+                                sicaklikMetni(bugunHava.minC),
+                            ),
+                            color = AcikMavi,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+
+            when (durum) {
+                ListeDurumu.Yukleniyor -> YukleniyorGorunumu(
+                    mesaj = if (konum == null) {
+                        stringResource(R.string.konum_aliniyor)
+                    } else {
+                        stringResource(R.string.yakin_duraklar_getiriliyor)
+                    },
+                )
+
+                is ListeDurumu.Hata -> TamEkranHata(
+                    mesaj = durum.mesaj,
+                    onTekrarDene = onTekrarDene,
+                )
+
+                is ListeDurumu.Basarili -> {
+                    val favoriVar = favoriler.stops.isNotEmpty() || favoriler.lines.isNotEmpty()
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        if (durum.bayatEtiket != null) {
+                            item(key = "liste-bayat", contentType = "uyari") {
+                                BildirimCubugu(
+                                    metin = durum.bayatEtiket,
+                                    renk = UyariSari,
+                                    arkaPlan = Palet.uyariArkaPlan,
+                                )
+                            }
+                        }
+                        if (favoriVar) {
+                            item(key = "baslik-favoriler", contentType = "baslik") {
+                                BolumBasligi(stringResource(R.string.bolum_favoriler))
+                            }
+                            if (favoriler.stops.isNotEmpty()) {
+                                item(key = "alt-favori-duraklar", contentType = "altbaslik") {
+                                    AltBaslik(stringResource(R.string.alt_durak))
+                                }
+                                items(
+                                    items = favoriler.stops,
+                                    key = { "favori-durak-${it.id}" },
+                                    contentType = { "favori-stop" },
+                                ) { fav ->
+                                    val stop = NearbyStop(
+                                        busStopId = fav.id,
+                                        busStopCode = fav.code,
+                                        busStopName = fav.name,
+                                    )
+                                    FavoriDurakSatiri(
+                                        stop = stop,
+                                        onClick = { onDurakSec(stop) },
+                                        onFavoriKaldir = { onFavoriDurakToggle(stop) },
+                                    )
+                                }
+                            }
+                            if (favoriler.lines.isNotEmpty()) {
+                                item(key = "alt-favori-hatlar", contentType = "altbaslik") {
+                                    AltBaslik(stringResource(R.string.alt_hatlar))
+                                }
+                                items(
+                                    items = favoriler.lines,
+                                    key = { "favori-hat-${it.id}" },
+                                    contentType = { "favori-line" },
+                                ) { fav ->
+                                    FavoriHatSatiri(
+                                        hat = fav,
+                                        onClick = { onFavoriHatSec(fav) },
+                                        onFavoriKaldir = { onFavoriHatKaldir(fav) },
+                                    )
+                                }
+                            }
+                        }
+
+                        item(key = "baslik-yakin", contentType = "baslik") {
+                            BolumBasligi(stringResource(R.string.bolum_yakin_duraklar))
+                        }
+                        if (durum.duraklar.isEmpty()) {
+                            item(key = "bos-yakin", contentType = "bos") {
+                                BosDurumKucuk(stringResource(R.string.yakin_durak_yok))
+                            }
+                        } else {
+                            items(
+                                items = durum.duraklar,
+                                key = { it.busStopId },
+                                contentType = { "stop" },
+                            ) { stop ->
+                                DurakSatiri(
+                                    stop = stop,
+                                    favoriMi = favoriler.stops.any { it.id == stop.busStopId.trim() },
+                                    onClick = { onDurakSec(stop) },
+                                    onFavoriToggle = { onFavoriDurakToggle(stop) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DurakSatiri(
+    stop: NearbyStop,
+    favoriMi: Boolean,
+    onClick: () -> Unit,
+    onFavoriToggle: () -> Unit,
+) {
+    val dil = LocalDurakDil.current
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stop.busStopName.ifBlank { stringResource(R.string.isimsiz_durak) },
+                    color = MetinRengi,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.kod_durak, stop.busStopCode.ifBlank { "—" }),
+                    color = SolukMetin,
+                    fontSize = 13.sp,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = mesafeMetni(stop.distance, dil),
+                color = AcikMavi,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+            )
+            FavoriYildizi(favoriMi = favoriMi, onToggle = onFavoriToggle)
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun FavoriDurakSatiri(
+    stop: NearbyStop,
+    onClick: () -> Unit,
+    onFavoriKaldir: () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stop.busStopName.ifBlank { stringResource(R.string.isimsiz_durak) },
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.kod_durak, stop.busStopCode.ifBlank { "—" }),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                )
+            }
+            FavoriYildizi(favoriMi = true, onToggle = onFavoriKaldir)
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun FavoriHatSatiri(
+    hat: FavoriHat,
+    onClick: () -> Unit,
+    onFavoriKaldir: () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HatRozeti(hat.code)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = hat.name.ifBlank { stringResource(R.string.isimsiz_hat) },
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.yon_label, hat.directionName.ifBlank { hat.direction.toString() }),
+                    color = AcikMavi,
+                    fontSize = 12.sp,
+                )
+            }
+            FavoriYildizi(favoriMi = true, onToggle = onFavoriKaldir)
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakAramaEkrani(
+    sorgu: String,
+    onSorguDegis: (String) -> Unit,
+    durum: AramaDurumu,
+    onGeri: () -> Unit,
+    onTekrarDene: () -> Unit,
+    onYolculukAc: () -> Unit,
+    onHatSec: (LineSummary) -> Unit,
+    onDurakSec: (SearchStop) -> Unit,
+) {
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.baslik_arama), color = MetinRengi, fontWeight = FontWeight.Bold) },
+                navigationIcon = { GeriButonu(onGeri) },
+                actions = {
+                    TextButton(onClick = onYolculukAc) {
+                        Text(
+                            text = stringResource(R.string.nasil_giderim),
+                            color = AcikMavi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            OutlinedTextField(
+                value = sorgu,
+                onValueChange = onSorguDegis,
+                placeholder = { Text(stringResource(R.string.arama_placeholder), color = SolukMetin) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+
+            when (durum) {
+                AramaDurumu.Bos -> BosDurumKucuk(
+                    stringResource(R.string.arama_ipucu),
+                )
+
+                AramaDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(R.string.araniyor))
+
+                is AramaDurumu.Hata -> TamEkranHata(
+                    mesaj = durum.mesaj,
+                    onTekrarDene = onTekrarDene,
+                )
+
+                is AramaDurumu.Sonuc -> {
+                    val bos = durum.hatlar.isEmpty() && durum.duraklar.isEmpty()
+                    if (bos) {
+                        BosDurumKucuk(stringResource(R.string.sonuc_yok))
+                    } else {
+                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                            if (durum.not != null) {
+                                item(key = "arama-notu", contentType = "not") {
+                                    BildirimCubugu(
+                                        metin = durum.not,
+                                        renk = UyariSari,
+                                        arkaPlan = Palet.uyariArkaPlan,
+                                    )
+                                }
+                            }
+                            if (durum.hatlar.isNotEmpty()) {
+                                item(key = "baslik-hatlar", contentType = "baslik") {
+                                    BolumBasligi(stringResource(R.string.alt_hatlar))
+                                }
+                                items(
+                                    items = durum.hatlar,
+                                    key = { "hat-${it.id}" },
+                                    contentType = { "line" },
+                                ) { line ->
+                                    HatSonucuSatiri(line = line, onClick = { onHatSec(line) })
+                                }
+                            }
+                            if (durum.duraklar.isNotEmpty()) {
+                                item(key = "baslik-duraklar", contentType = "baslik") {
+                                    BolumBasligi(stringResource(R.string.duraklar))
+                                }
+                                items(
+                                    items = durum.duraklar,
+                                    key = { "stop-${it.id}" },
+                                    contentType = { "arama-stop" },
+                                ) { stop ->
+                                    AramaDurakSatiri(stop = stop, onClick = { onDurakSec(stop) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HatSonucuSatiri(line: LineSummary, onClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HatRozeti(line.code)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = line.name.ifBlank { stringResource(R.string.isimsiz_hat) },
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.yon_label, line.directionName.ifBlank { line.direction.toString() }),
+                    color = AcikMavi,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun AramaDurakSatiri(stop: SearchStop, onClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stop.name.ifBlank { stringResource(R.string.isimsiz_durak) },
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.kod_durak, stop.stopCode.ifBlank { "—" }),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakDetayEkrani(
+    api: DurakApi,
+    stop: NearbyStop,
+    favoriMi: Boolean,
+    alarmDk: Int?,
+    onAlarmDegistir: (Int?) -> Unit,
+    onFavoriToggle: () -> Unit,
+    onGeri: () -> Unit,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val dil = LocalDurakDil.current
+
+    var kesinAlarmIzinli by remember { mutableStateOf(DurakAlarmYonetici.kesinAlarmIzinli(context)) }
+    var kesinAlarmDialog by remember { mutableStateOf(false) }
+    DisposableEffect(lifecycleOwner) {
+        val gozlemci = LifecycleEventObserver { _, olay ->
+            if (olay == Lifecycle.Event.ON_RESUME) {
+                kesinAlarmIzinli = DurakAlarmYonetici.kesinAlarmIzinli(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(gozlemci)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(gozlemci) }
+    }
+
+    var buslar by remember(stop.busStopId) { mutableStateOf<List<ApproachingBus>?>(null) }
+    var sonGuncellemeMs by remember(stop.busStopId) { mutableStateOf<Long?>(null) }
+    var hataMesaji by remember(stop.busStopId) { mutableStateOf<String?>(null) }
+    var deneme by remember(stop.busStopId) { mutableIntStateOf(0) }
+    var snapshotGosteriliyor by remember(stop.busStopId) { mutableStateOf(false) }
+    // Hedef-çapalı geri sayım: anahtar (plaka+hat) -> hedef varış epoch ms.
+    var busHedefleri by remember(stop.busStopId) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    // Kaybolan otobüslerin 60 sn'lik "az önce geçti" satırları ve önceki turun canlı listesi.
+    var hayaletler by remember(stop.busStopId) { mutableStateOf<List<HayaletOtobus>>(emptyList()) }
+    var oncekiCanli by remember(stop.busStopId) { mutableStateOf<List<ApproachingBus>>(emptyList()) }
+    // Cihaz saatiyle son başarılı çekim anı (>45 sn bayat etiketi) ve saniyelik UI tick'i.
+    var sonBasariCekimMs by remember(stop.busStopId) { mutableStateOf<Long?>(null) }
+    var simdiMs by remember(stop.busStopId) { mutableLongStateOf(System.currentTimeMillis()) }
+    val bildirimGonderildi = remember(stop.busStopId) { mutableStateOf(false) }
+    val guncelAlarmDk by rememberUpdatedState(alarmDk)
+    val guncelFavoriMi by rememberUpdatedState(favoriMi)
+    val bildirimIzinLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        // İzin reddedilirse sessiz geç: gönderim sırasında izin kontrol edilir.
+    }
+    // Eşik değişince veya favoriden çıkılınca tek-seferlik bildirim bayrağı sıfırlanır.
+    LaunchedEffect(alarmDk, favoriMi) { bildirimGonderildi.value = false }
+
+    // Hedef-çapalı geri sayım, hayalet satır ömrü ve bayat etiketi için tek saniyelik yerel tick.
+    // Yalnız lifecycle STARTED iken çalışır; arka planda durur. Tüm satırlar aynı "şimdi" değerini
+    // paylaşır (satır başına zamanlayıcı yok).
+    LaunchedEffect(stop.busStopId) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (currentCoroutineContext().isActive) {
+                val simdi = System.currentTimeMillis()
+                simdiMs = simdi
+                delay((1000L - (simdi % 1000L)).coerceAtLeast(1L))
+            }
+        }
+    }
+
+    // İlk açılışta son başarılı canlı yanıt (cacheDir/lastgood) varsa anında bayat etiketiyle göster;
+    // arkadan başlayan 15 sn'lik canlı döngü tazeler.
+    LaunchedEffect(stop.busStopId) {
+        if (buslar == null) {
+            val snap = api.stopDetailSnapshot(stop.busStopId)
+            if (snap != null && buslar == null) {
+                val simdiCekim = System.currentTimeMillis()
+                val snapZaman = snap.meta.zamanMs()
+                buslar = snap.data
+                oncekiCanli = snap.data
+                busHedefleri = hedefleriCapala(
+                    eskiHedefler = emptyMap(),
+                    ogeler = snap.data,
+                    tabanMs = snapZaman,
+                    simdiMs = simdiCekim,
+                    anahtar = { aracAnahtari(it) },
+                    sureSn = { it.timeToStop },
+                )
+                sonGuncellemeMs = snapZaman
+                snapshotGosteriliyor = true
+            }
+        }
+    }
+    // 429 sonrası manuel "Tekrar dene"nin en erken zamanı (elapsedRealtime);
+    // otomatik döngü de aynı gecikmeyle bekler.
+    var yenidenDenemeZamaniMs by remember(stop.busStopId) { mutableStateOf(0L) }
+    var saatMs by remember(stop.busStopId) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+
+    // 429 bekleme sayacı için 250 ms'lik hafif güncelleme; bekleme yoksa hemen çıkar.
+    LaunchedEffect(yenidenDenemeZamaniMs, hataMesaji) {
+        while (true) {
+            saatMs = SystemClock.elapsedRealtime()
+            if (saatMs >= yenidenDenemeZamaniMs) break
+            delay(250L)
+        }
+    }
+
+    // İlk çekim + 15 sn periyot; yalnızca lifecycle STARTED iken çalışır.
+    // Ekran kapanınca / arka plana atınca / detaydan geri dönünce blok iptal olur,
+    // süren HTTP çağrısı da Call.cancel() ile durdurulur.
+    // 429: bekleme max(15 sn, min(Retry-After, 60 sn)). 5xx dahil hata: veri varsa bayat etiketi,
+    // veri yoksa tam ekran hata (eski veri korunur).
+    LaunchedEffect(stop.busStopId, deneme) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (currentCoroutineContext().isActive) {
+                var sonrakiBeklemeMs = POLL_ARALIGI_MS
+                try {
+                    val sonuc = api.stopDetail(stop.busStopId)
+                    val simdiCekim = System.currentTimeMillis()
+                    // "son güncelleme": API fetched_at varsa o, yoksa cihaz saati.
+                    val metaZaman = sonuc.meta.zamanMs()
+                    buslar = sonuc.data
+                    sonGuncellemeMs = metaZaman
+                    sonBasariCekimMs = simdiCekim
+                    // Sunucu hedefi = fetched_at (yoksa yanıt anı) + timeToStop; önceki hedefle çapala.
+                    busHedefleri = hedefleriCapala(
+                        eskiHedefler = busHedefleri,
+                        ogeler = sonuc.data,
+                        tabanMs = metaZaman,
+                        simdiMs = simdiCekim,
+                        anahtar = { aracAnahtari(it) },
+                        sureSn = { it.timeToStop },
+                    )
+                    // Önceki turda olup bu turda olmayanlar 60 sn hayalet satır; dönen canlıya geçer.
+                    hayaletler = hayaletOtobusleriGuncelle(
+                        mevcutHayaletler = hayaletler,
+                        oncekiCanli = oncekiCanli,
+                        yeniCanli = sonuc.data,
+                        simdiMs = simdiCekim,
+                        anahtar = { aracAnahtari(it) },
+                    )
+                    oncekiCanli = sonuc.data
+                    hataMesaji = null
+                    snapshotGosteriliyor = false
+                    yenidenDenemeZamaniMs = 0L
+
+                    // "Yaklaşınca bildir": eşiğe giren ilk araçta TEK seferlik AlarmManager alarmı kur
+                    // (trigger = varışEpoch - eşik). AlarmReceiver bildirimi postalar + widget'ı tazeler.
+                    val esikDk = guncelAlarmDk
+                    if (guncelFavoriMi && esikDk != null && !bildirimGonderildi.value) {
+                        val esikSn = esikDk * 60
+                        val yaklasan = sonuc.data
+                            .filter { it.timeToStop >= 0 && it.timeToStop <= esikSn }
+                            .minByOrNull { it.timeToStop }
+                        if (yaklasan != null) {
+                            val kuruldu = DurakAlarmYonetici.alarmKur(
+                                context = context,
+                                stopId = stop.busStopId,
+                                stopAdi = stop.busStopName,
+                                esikDk = esikDk,
+                                hatKodu = yaklasan.busCode,
+                                timeToStopSn = yaklasan.timeToStop,
+                            )
+                            if (kuruldu) bildirimGonderildi.value = true
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DurakHttpException) {
+                    sonrakiBeklemeMs = pollBeklemeMs(e)
+                    if (e.httpCode == 429) {
+                        yenidenDenemeZamaniMs = SystemClock.elapsedRealtime() + sonrakiBeklemeMs
+                    }
+                    hataMesaji = apiHataMetni(context, e)
+                } catch (e: Exception) {
+                    hataMesaji = apiHataMetni(context, e)
+                }
+                delay(sonrakiBeklemeMs)
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = stop.busStopName.ifBlank { stringResource(R.string.durak_baslik_id, stop.busStopId) },
+                            color = MetinRengi,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(R.string.kod_canli, stop.busStopCode.ifBlank { "—" }),
+                            color = AcikMavi,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = { GeriButonu(onGeri) },
+                actions = {
+                    FavoriYildizi(
+                        favoriMi = favoriMi,
+                        onToggle = onFavoriToggle,
+                        pasifRenk = MetinRengi,
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            val veri = buslar
+            val sonGuncelleme = sonGuncellemeMs
+            val hata = hataMesaji
+            val canli = veri.orEmpty()
+            val canliAnahtarlar = canli.mapTo(HashSet()) { aracAnahtari(it) }
+            val gecerliHayaletler = hayaletler.filter {
+                it.anahtar !in canliAnahtarlar && hayaletGecerliMi(it, simdiMs)
+            }
+
+            if (favoriMi) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.yaklasin_bildir),
+                        color = MetinRengi,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        listOf(1, 3, 5).forEach { dk ->
+                            SecimCipi(
+                                metin = stringResource(R.string.dakika_kisa, dk),
+                                secili = alarmDk == dk,
+                                onClick = {
+                                    val yeni = if (alarmDk == dk) null else dk
+                                    onAlarmDegistir(yeni)
+                                    if (yeni != null) {
+                                        if (DurakBildirim.izinIstenmeli(context)) {
+                                            bildirimIzinLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        if (!DurakAlarmYonetici.kesinAlarmIzinli(context)) {
+                                            kesinAlarmDialog = true
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (alarmDk != null && !kesinAlarmIzinli) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.kesin_alarm_uyari),
+                                color = UyariSari,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { DurakAlarmYonetici.kesinAlarmAyariniAc(context) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(stringResource(R.string.ayarlara_git), color = MaviMetin, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.yaklasin_bildir_aciklama),
+                        color = SolukMetin,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+
+            if (kesinAlarmDialog) {
+                AlertDialog(
+                    onDismissRequest = { kesinAlarmDialog = false },
+                    title = { Text(stringResource(R.string.kesin_alarm_baslik)) },
+                    text = {
+                        Text(
+                            stringResource(R.string.kesin_alarm_dialog),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                kesinAlarmDialog = false
+                                DurakAlarmYonetici.kesinAlarmAyariniAc(context)
+                            },
+                        ) { Text(stringResource(R.string.ayarlara_git)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { kesinAlarmDialog = false }) { Text(stringResource(R.string.vazgec)) }
+                    },
+                )
+            }
+
+            if (veri == null && hata != null) {
+                BildirimCubugu(
+                    metin = stringResource(R.string.veri_alinamadi_hata, hata),
+                    renk = HataKirmizi,
+                    arkaPlan = Palet.hataArkaPlan,
+                )
+            }
+            if (sonGuncelleme != null && hata != null && veri != null) {
+                BildirimCubugu(
+                    metin = stringResource(
+                        R.string.bayat_veri_guncellenemedi_son,
+                        saatMetni(sonGuncelleme, dil.locale()),
+                        hata,
+                    ),
+                    renk = UyariSari,
+                    arkaPlan = Palet.uyariArkaPlan,
+                )
+            } else if (snapshotGosteriliyor && hata == null && sonGuncelleme != null && veri != null) {
+                BildirimCubugu(
+                    metin = stringResource(
+                        R.string.son_kayitli_veri_yenileniyor,
+                        saatMetni(sonGuncelleme, dil.locale()),
+                    ),
+                    renk = UyariSari,
+                    arkaPlan = Palet.uyariArkaPlan,
+                )
+            } else if (veri != null && sonGuncelleme != null && bayatMi(sonBasariCekimMs, simdiMs)) {
+                // Ağ hatası olmasa bile son başarılı çekimden >45 sn geçtiyse bayat etiketi.
+                BildirimCubugu(
+                    metin = stringResource(
+                        R.string.bayat_veri_son_guncelleme,
+                        saatMetni(sonGuncelleme, dil.locale()),
+                    ),
+                    renk = UyariSari,
+                    arkaPlan = Palet.uyariArkaPlan,
+                )
+            } else if (sonGuncelleme != null && veri != null) {
+                Text(
+                    text = stringResource(R.string.son_guncelleme, saatMetni(sonGuncelleme, dil.locale())),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+
+            when {
+                veri == null && hata == null -> YukleniyorGorunumu(stringResource(R.string.canli_dakikalar_getiriliyor))
+
+                veri == null -> {
+                    val kalanSn = kalanBeklemeSn(yenidenDenemeZamaniMs, saatMs)
+                    TamEkranHata(
+                        mesaj = hata ?: stringResource(R.string.bilinmeyen_hata),
+                        onTekrarDene = {
+                            if (SystemClock.elapsedRealtime() >= yenidenDenemeZamaniMs) deneme++
+                        },
+                        butonMetni = if (kalanSn > 0) {
+                            stringResource(R.string.tekrar_dene_sn, kalanSn)
+                        } else {
+                            stringResource(R.string.tekrar_dene)
+                        },
+                        butonAktif = kalanSn <= 0,
+                    )
+                }
+
+                veri.isEmpty() && gecerliHayaletler.isEmpty() ->
+                    BosDurum(stringResource(R.string.bu_durak_yaklasan_yok))
+
+                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    if (canli.isEmpty()) {
+                        item(key = "bos-canli", contentType = "durum") {
+                            Text(
+                                text = stringResource(R.string.bu_durak_yaklasan_yok),
+                                color = AcikMavi,
+                                fontSize = 14.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
+                    items(
+                        items = canli,
+                        key = { "canli:${aracAnahtari(it)}" },
+                        contentType = { "bus" },
+                    ) { bus ->
+                        val hedef = busHedefleri[aracAnahtari(bus)]
+                        // Kalan süre sunucu metninden değil, hedef epoch - yerel tick'ten gelir.
+                        OtobusSatiri(
+                            bus = bus,
+                            kalanMetni = if (hedef != null) kalanSureMetni(hedef, simdiMs, dil) else "—",
+                        )
+                    }
+                    items(
+                        items = gecerliHayaletler,
+                        key = { "hayalet:${it.anahtar}" },
+                        contentType = { "hayalet" },
+                    ) { hayalet ->
+                        HayaletOtobusSatiri(bus = hayalet.bus)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakHatDetayEkrani(
+    api: DurakApi,
+    hat: Ekran.HatDetay,
+    favoriMi: Boolean,
+    onFavoriToggle: () -> Unit,
+    onYonDegistir: (Ekran.HatDetay) -> Unit,
+    onDurakSec: (NearbyStop) -> Unit,
+    onHaritadaGoster: () -> Unit,
+    onGeri: () -> Unit,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val dil = LocalDurakDil.current
+
+    // Karşı yön bilgisi: search sonucundaki çiftten gelir; tek geldiyse code ile bir kez aranır.
+    var esId by remember(hat.lineId) { mutableStateOf(hat.otherDirectionId) }
+    var esYon by remember(hat.lineId) { mutableStateOf(hat.otherDirection) }
+    var esAd by remember(hat.lineId) { mutableStateOf(hat.otherName) }
+    var esYonAd by remember(hat.lineId) { mutableStateOf(hat.otherDirectionName) }
+    LaunchedEffect(hat.lineId) {
+        if (esId == null || esYon == null) {
+            try {
+                val sonuc = api.search(hat.code)
+                val es = sonuc.data.busLines.firstOrNull {
+                    it.id != hat.lineId && it.code.equals(hat.code, ignoreCase = true)
+                }
+                if (es != null) {
+                    esId = es.id
+                    esYon = es.direction
+                    esAd = es.name
+                    esYonAd = es.directionName
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Eş bulunamadı: toggle tek seçenek olarak kalır.
+            }
+        }
+    }
+
+    // Duraklar: yön (lineId) başına bir kez; boş id'ler API'de filtrelenir/distinctBy yapılır.
+    var duraklar by remember(hat.lineId) { mutableStateOf<List<LineStop>?>(null) }
+    var duraklarHata by remember(hat.lineId) { mutableStateOf<String?>(null) }
+    var duraklarDeneme by remember(hat.lineId) { mutableIntStateOf(0) }
+    LaunchedEffect(hat.lineId, hat.direction, duraklarDeneme) {
+        duraklarHata = null
+        try {
+            duraklar = api.lineStops(hat.lineId, hat.direction).data
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            duraklarHata = apiHataMetni(context, e)
+        }
+    }
+
+    // Canlı araçlar: ilk çekim + STARTED iken 15 sn polling (iptalde HTTP Call.cancel).
+    // Hata olursa: önce lastgood snapshot (lineVehiclesSnapshot), o da yoksa tarifeden tahmin.
+    var araclar by remember(hat.lineId) { mutableStateOf<List<Vehicle>?>(null) }
+    var aracSonGuncellemeMs by remember(hat.lineId) { mutableStateOf<Long?>(null) }
+    var aracHata by remember(hat.lineId) { mutableStateOf<String?>(null) }
+    var aracSnapshotGosteriliyor by remember(hat.lineId) { mutableStateOf(false) }
+    var aracSnapshotDenendi by remember(hat.lineId) { mutableStateOf(false) }
+    var seciliAracAnahtari by remember(hat.lineId) { mutableStateOf<String?>(null) }
+    // Hedef-çapalı canlı araç süresi: anahtar -> hedef varış epoch ms, saniyelik yerel tick, bayat etiketi.
+    var aracHedefleri by remember(hat.lineId) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var aracSonBasariCekimMs by remember(hat.lineId) { mutableStateOf<Long?>(null) }
+    var aracSimdiMs by remember(hat.lineId) { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // Yalnız lifecycle STARTED iken çalışan tek saniyelik tick; arka planda durur.
+    LaunchedEffect(hat.lineId) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (currentCoroutineContext().isActive) {
+                val simdi = System.currentTimeMillis()
+                aracSimdiMs = simdi
+                delay((1000L - (simdi % 1000L)).coerceAtLeast(1L))
+            }
+        }
+    }
+
+    LaunchedEffect(hat.lineId, hat.direction) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (currentCoroutineContext().isActive) {
+                var beklemeMs = POLL_ARALIGI_MS
+                try {
+                    val sonuc = api.lineVehicles(hat.lineId, hat.direction)
+                    val simdiCekim = System.currentTimeMillis()
+                    val metaZaman = sonuc.meta.zamanMs()
+                    araclar = sonuc.data
+                    aracHedefleri = hedefleriCapala(
+                        eskiHedefler = aracHedefleri,
+                        ogeler = sonuc.data,
+                        tabanMs = metaZaman,
+                        simdiMs = simdiCekim,
+                        anahtar = { aracAnahtari(it) },
+                        sureSn = { it.timeToNearestStop },
+                    )
+                    aracSonGuncellemeMs = metaZaman
+                    aracSonBasariCekimMs = simdiCekim
+                    aracHata = null
+                    aracSnapshotGosteriliyor = false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is DurakHttpException) beklemeMs = pollBeklemeMs(e)
+                    aracHata = apiHataMetni(context, e)
+                    if (araclar == null && !aracSnapshotDenendi) {
+                        aracSnapshotDenendi = true
+                        val snap = try {
+                            api.lineVehiclesSnapshot(hat.lineId, hat.direction)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (snap != null) {
+                            val simdiSnap = System.currentTimeMillis()
+                            val snapZaman = snap.meta.zamanMs()
+                            araclar = snap.data
+                            aracHedefleri = hedefleriCapala(
+                                eskiHedefler = emptyMap(),
+                                ogeler = snap.data,
+                                tabanMs = snapZaman,
+                                simdiMs = simdiSnap,
+                                anahtar = { aracAnahtari(it) },
+                                sureSn = { it.timeToNearestStop },
+                            )
+                            aracSonGuncellemeMs = snapZaman
+                            aracSnapshotGosteriliyor = true
+                        }
+                    }
+                }
+                delay(beklemeMs)
+            }
+        }
+    }
+    LaunchedEffect(araclar) {
+        val anahtar = seciliAracAnahtari ?: return@LaunchedEffect
+        val guncelAraclar = araclar
+        if (guncelAraclar != null && guncelAraclar.none { aracAnahtari(it) == anahtar }) {
+            seciliAracAnahtari = null
+        }
+    }
+
+    // Sefer saatleri: line code başına bir kez (yön değişince yeniden çekilmez).
+    var seferler by remember(hat.code) { mutableStateOf<List<TimetableEntry>?>(null) }
+    var seferHata by remember(hat.code) { mutableStateOf<String?>(null) }
+    var seferDeneme by remember(hat.code) { mutableIntStateOf(0) }
+    LaunchedEffect(hat.code, seferDeneme) {
+        seferHata = null
+        try {
+            seferler = api.timetables(hat.code).data
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            seferHata = apiHataMetni(context, e)
+        }
+    }
+    var seciliGun by remember(hat.code) { mutableStateOf(varsayilanGun()) }
+
+    val ikiYonVar = esId != null && esYon != null
+    val digerYon = esYon
+    val digerineGec: () -> Unit = {
+        val hedefId = esId
+        val hedefYon = esYon
+        if (hedefId != null && hedefYon != null) {
+            onYonDegistir(
+                Ekran.HatDetay(
+                    lineId = hedefId,
+                    code = hat.code,
+                    name = esAd ?: hat.name,
+                    direction = hedefYon,
+                    directionName = esYonAd?.ifBlank { yonAdi(context, hedefYon) } ?: yonAdi(context, hedefYon),
+                    otherDirectionId = hat.lineId,
+                    otherDirection = hat.direction,
+                    otherName = hat.name,
+                    otherDirectionName = hat.directionName.ifBlank { yonAdi(context, hat.direction) },
+                ),
+            )
+        }
+    }
+
+    // Canlı araç ve snapshot yoksa tarifeden (lineSchedules) sonraki kalkış tahmini.
+    var tarifeTahmini by remember(hat.lineId) { mutableStateOf<TarifeTahmini?>(null) }
+    LaunchedEffect(hat.code, hat.direction, araclar == null, aracHata, seferler) {
+        tarifeTahmini = if (araclar == null && aracHata != null) {
+            OfflineModelDeposu.tarifeTahmini(
+                context = context,
+                lineCode = hat.code,
+                direction = hat.direction,
+                yedekSeferler = seferler,
+            )
+        } else {
+            null
+        }
+    }
+
+    val durakListesi = duraklar
+    val durakHatasi = duraklarHata
+    val seciliArac = araclar?.firstOrNull { aracAnahtari(it) == seciliAracAnahtari }
+    val ilerleme = if (durakListesi != null && seciliArac != null) {
+        hatIlerlemesiHesapla(durakListesi, seciliArac)
+    } else {
+        null
+    }
+
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "${hat.code.ifBlank { stringResource(R.string.hat) }} • ${hat.directionName.ifBlank { yonAdi(context, hat.direction) }}",
+                            color = MetinRengi,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = hat.name.ifBlank { stringResource(R.string.hat_baslik_id, hat.lineId) },
+                            color = AcikMavi,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = { GeriButonu(onGeri) },
+                actions = {
+                    FavoriYildizi(
+                        favoriMi = favoriMi,
+                        onToggle = onFavoriToggle,
+                        pasifRenk = MetinRengi,
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            item(key = "yon-secim", contentType = "secim") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SecimCipi(
+                        metin = hat.directionName.ifBlank { yonAdi(context, hat.direction) },
+                        secili = true,
+                        onClick = {},
+                    )
+                    if (ikiYonVar && digerYon != null) {
+                        SecimCipi(
+                            metin = esYonAd?.ifBlank { yonAdi(context, digerYon) } ?: yonAdi(context, digerYon),
+                            secili = false,
+                            onClick = digerineGec,
+                        )
+                    }
+                }
+            }
+
+            item(key = "haritada-goster", contentType = "buton") {
+                Button(
+                    onClick = onHaritadaGoster,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Place,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.haritada_goster))
+                }
+            }
+
+            item(key = "canli-araclar", contentType = "araclar") {
+                CanliAraclarBolumu(
+                    araclar = araclar,
+                    hata = aracHata,
+                    sonGuncellemeMs = aracSonGuncellemeMs,
+                    snapshotGosteriliyor = aracSnapshotGosteriliyor,
+                    tarifeTahmini = if (araclar == null) tarifeTahmini else null,
+                    seciliAracAnahtari = seciliAracAnahtari,
+                    hedefEpochlar = aracHedefleri,
+                    simdiMs = aracSimdiMs,
+                    bayat = bayatMi(aracSonBasariCekimMs, aracSimdiMs),
+                    onAracSec = { arac ->
+                        val anahtar = aracAnahtari(arac)
+                        seciliAracAnahtari = if (seciliAracAnahtari == anahtar) null else anahtar
+                    },
+                )
+            }
+
+            item(key = "sefer-saatleri", contentType = "seferler") {
+                SeferSaatleriBolumu(
+                    seferler = seferler,
+                    hata = seferHata,
+                    yon = hat.direction,
+                    seciliGun = seciliGun,
+                    onGunSec = { seciliGun = it },
+                    onTekrarDene = { seferDeneme++ },
+                )
+            }
+
+            item(key = "duraklar-baslik", contentType = "baslik") {
+                BolumBasligi(
+                    if (durakListesi != null) {
+                        stringResource(R.string.duraklar_sayili, durakListesi.size)
+                    } else {
+                        stringResource(R.string.duraklar)
+                    },
+                )
+            }
+
+            if (durakListesi != null && seciliArac != null && ilerleme != null) {
+                item(key = "hat-ilerleme", contentType = "ilerleme") {
+                    HatIlerlemeCubugu(
+                        duraklar = durakListesi,
+                        ilerleme = ilerleme,
+                        arac = seciliArac,
+                    )
+                }
+            }
+
+            when {
+                durakListesi == null && durakHatasi == null -> item(
+                    key = "duraklar-yukleniyor",
+                    contentType = "durum",
+                ) {
+                    KucukBilgi(stringResource(R.string.duraklar_getiriliyor), AcikMavi)
+                }
+
+                durakListesi == null -> item(
+                    key = "duraklar-hata",
+                    contentType = "durum",
+                ) {
+                    SatirHata(
+                        mesaj = durakHatasi.orEmpty(),
+                        onTekrarDene = { duraklarDeneme++ },
+                    )
+                }
+
+                durakListesi.isEmpty() -> item(
+                    key = "duraklar-bos",
+                    contentType = "durum",
+                ) {
+                    KucukBilgi(stringResource(R.string.durak_bilgisi_yok), AcikMavi)
+                }
+
+                else -> items(
+                    items = durakListesi,
+                    key = { it.id },
+                    contentType = { "hat-stop" },
+                ) { stop ->
+                    HatDurakSatiri(
+                        stop = stop,
+                        onClick = { onDurakSec(stop.toNearbyStop()) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+// --- P1: Duyurular ---
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakDuyurularEkrani(
+    durum: DuyurularDurumu,
+    onGeri: () -> Unit,
+    onTekrarDene: () -> Unit,
+) {
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.aksiyon_duyurular), color = MetinRengi, fontWeight = FontWeight.Bold) },
+                navigationIcon = { GeriButonu(onGeri) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            when (durum) {
+                DuyurularDurumu.Yukleniyor -> YukleniyorGorunumu(stringResource(R.string.duyurular_getiriliyor))
+
+                is DuyurularDurumu.Hata -> TamEkranHata(
+                    mesaj = durum.mesaj,
+                    onTekrarDene = onTekrarDene,
+                )
+
+                is DuyurularDurumu.Basarili -> if (durum.duyurular.isEmpty()) {
+                    BosDurum(stringResource(R.string.duyuru_yok))
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(
+                            items = durum.duyurular,
+                            key = { it.id },
+                            contentType = { "duyuru" },
+                        ) { duyuru ->
+                            DuyuruKarti(duyuru)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun duyuruTarihiMetni(ham: String, locale: Locale): String {
+    if (ham.isBlank()) return ""
+    return runCatching {
+        LocalDateTime.parse(ham, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", locale))
+    }.getOrElse { ham }
+}
+
+@Composable
+private fun DuyuruKarti(duyuru: Duyuru) {
+    val dil = LocalDurakDil.current
+    Surface(
+        color = PanelRengi,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = duyuru.title.ifBlank { stringResource(R.string.duyuru) },
+                color = MetinRengi,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            val tarih = duyuruTarihiMetni(duyuru.lastUpdated, dil.locale())
+            if (tarih.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = tarih,
+                    color = AcikMavi,
+                    fontSize = 12.sp,
+                )
+            }
+            if (duyuru.desc.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = duyuru.desc,
+                    color = Palet.metinYumusak,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                )
+            }
+        }
+    }
+}
+
+// --- P1: Nasıl giderim? (journey-points + journeys) ---
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakYolculukEkrani(
+    api: DurakApi,
+    onGeri: () -> Unit,
+) {
+    var baslangic by remember { mutableStateOf<YolNoktasi?>(null) }
+    var varis by remember { mutableStateOf<YolNoktasi?>(null) }
+    var baslangicSorgu by remember { mutableStateOf("") }
+    var varisSorgu by remember { mutableStateOf("") }
+    var baslangicSonuc by remember { mutableStateOf<List<YolNoktasi>>(emptyList()) }
+    var varisSonuc by remember { mutableStateOf<List<YolNoktasi>>(emptyList()) }
+    var baslangicHata by remember { mutableStateOf<String?>(null) }
+    var varisHata by remember { mutableStateOf<String?>(null) }
+    var baslangicAraniyor by remember { mutableStateOf(false) }
+    var varisAraniyor by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    var yolDurumu by remember { mutableStateOf<YolDurumu>(YolDurumu.Bos) }
+    var istekSayaci by remember { mutableIntStateOf(0) }
+    var istekBaslangic by remember { mutableStateOf<YolNoktasi?>(null) }
+    var istekVaris by remember { mutableStateOf<YolNoktasi?>(null) }
+
+    LaunchedEffect(baslangicSorgu) {
+        val ham = baslangicSorgu.trim()
+        baslangicHata = null
+        if (baslangic == null && ham.isNotEmpty()) {
+            delay(ARAMA_GECIKME_MS)
+            baslangicAraniyor = true
+            try {
+                baslangicSonuc = api.journeyPoints(ham).data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                baslangicSonuc = emptyList()
+                baslangicHata = apiHataMetni(context, e)
+            } finally {
+                baslangicAraniyor = false
+            }
+        } else {
+            baslangicSonuc = emptyList()
+        }
+    }
+
+    LaunchedEffect(varisSorgu) {
+        val ham = varisSorgu.trim()
+        varisHata = null
+        if (varis == null && ham.isNotEmpty()) {
+            delay(ARAMA_GECIKME_MS)
+            varisAraniyor = true
+            try {
+                varisSonuc = api.journeyPoints(ham).data
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                varisSonuc = emptyList()
+                varisHata = apiHataMetni(context, e)
+            } finally {
+                varisAraniyor = false
+            }
+        } else {
+            varisSonuc = emptyList()
+        }
+    }
+
+    LaunchedEffect(istekSayaci) {
+        if (istekSayaci == 0) return@LaunchedEffect
+        val bas = istekBaslangic ?: return@LaunchedEffect
+        val hedef = istekVaris ?: return@LaunchedEffect
+        yolDurumu = YolDurumu.Yukleniyor
+        yolDurumu = try {
+            YolDurumu.Basarili(api.journeys(bas.id, hedef.id).data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YolDurumu.Hata(apiHataMetni(context, e))
+        }
+    }
+
+    fun baslangicSec(nokta: YolNoktasi) {
+        baslangic = nokta
+        baslangicSorgu = ""
+        baslangicSonuc = emptyList()
+        baslangicHata = null
+        yolDurumu = YolDurumu.Bos
+    }
+
+    fun varisSec(nokta: YolNoktasi) {
+        varis = nokta
+        varisSorgu = ""
+        varisSonuc = emptyList()
+        varisHata = null
+        yolDurumu = YolDurumu.Bos
+    }
+
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nasil_giderim), color = MetinRengi, fontWeight = FontWeight.Bold) },
+                navigationIcon = { GeriButonu(onGeri) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            item(key = "baslangic-baslik", contentType = "baslik") {
+                BolumBasligi(stringResource(R.string.baslangic))
+            }
+            if (baslangic == null) {
+                item(key = "baslangic-alan", contentType = "alan") {
+                    OutlinedTextField(
+                        value = baslangicSorgu,
+                        onValueChange = { baslangicSorgu = it },
+                        placeholder = { Text(stringResource(R.string.durak_ara_ornek), color = SolukMetin) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                when {
+                    baslangicAraniyor && baslangicSonuc.isEmpty() -> item(
+                        key = "baslangic-yukleniyor",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.araniyor), AcikMavi)
+                    }
+
+                    baslangicHata != null -> item(
+                        key = "baslangic-hata",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.arama_basarisiz, baslangicHata.orEmpty()), HataKirmizi)
+                    }
+
+                    baslangicSorgu.isNotBlank() && baslangicSonuc.isEmpty() && !baslangicAraniyor -> item(
+                        key = "baslangic-bos",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.durak_bulunamadi), AcikMavi)
+                    }
+
+                    baslangicSonuc.isNotEmpty() -> items(
+                        items = baslangicSonuc.take(15),
+                        key = { "bas-sonuc-${it.id}" },
+                        contentType = { "yol-nokta" },
+                    ) { nokta ->
+                        YolNoktasiSatiri(nokta = nokta, onClick = { baslangicSec(nokta) })
+                    }
+                }
+            } else {
+                item(key = "baslangic-secili", contentType = "secili") {
+                    SeciliNoktaSatiri(
+                        nokta = baslangic!!,
+                        onDegistir = {
+                            baslangic = null
+                            baslangicSorgu = ""
+                            baslangicSonuc = emptyList()
+                            baslangicHata = null
+                            yolDurumu = YolDurumu.Bos
+                        },
+                    )
+                }
+            }
+
+            item(key = "varis-baslik", contentType = "baslik") {
+                BolumBasligi(stringResource(R.string.varis))
+            }
+            if (varis == null) {
+                item(key = "varis-alan", contentType = "alan") {
+                    OutlinedTextField(
+                        value = varisSorgu,
+                        onValueChange = { varisSorgu = it },
+                        placeholder = { Text(stringResource(R.string.durak_ara_ornek), color = SolukMetin) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                when {
+                    varisAraniyor && varisSonuc.isEmpty() -> item(
+                        key = "varis-yukleniyor",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.araniyor), AcikMavi)
+                    }
+
+                    varisHata != null -> item(
+                        key = "varis-hata",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.arama_basarisiz, varisHata.orEmpty()), HataKirmizi)
+                    }
+
+                    varisSorgu.isNotBlank() && varisSonuc.isEmpty() && !varisAraniyor -> item(
+                        key = "varis-bos",
+                        contentType = "durum",
+                    ) {
+                        KucukBilgi(stringResource(R.string.durak_bulunamadi), AcikMavi)
+                    }
+
+                    varisSonuc.isNotEmpty() -> items(
+                        items = varisSonuc.take(15),
+                        key = { "var-sonuc-${it.id}" },
+                        contentType = { "yol-nokta" },
+                    ) { nokta ->
+                        YolNoktasiSatiri(nokta = nokta, onClick = { varisSec(nokta) })
+                    }
+                }
+            } else {
+                item(key = "varis-secili", contentType = "secili") {
+                    SeciliNoktaSatiri(
+                        nokta = varis!!,
+                        onDegistir = {
+                            varis = null
+                            varisSorgu = ""
+                            varisSonuc = emptyList()
+                            varisHata = null
+                            yolDurumu = YolDurumu.Bos
+                        },
+                    )
+                }
+            }
+
+            item(key = "yer-degistir", contentType = "buton") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = {
+                            val eskiBaslangic = baslangic
+                            baslangic = varis
+                            varis = eskiBaslangic
+                            baslangicSorgu = ""
+                            varisSorgu = ""
+                            baslangicSonuc = emptyList()
+                            varisSonuc = emptyList()
+                            baslangicHata = null
+                            varisHata = null
+                            yolDurumu = YolDurumu.Bos
+                        },
+                        enabled = baslangic != null || varis != null,
+                    ) {
+                        Text(stringResource(R.string.yer_degistir), color = AcikMavi, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            item(key = "yol-bul", contentType = "buton") {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Button(
+                        onClick = {
+                            istekBaslangic = baslangic
+                            istekVaris = varis
+                            istekSayaci++
+                        },
+                        enabled = baslangic != null && varis != null && baslangic?.id != varis?.id,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.yol_bul))
+                    }
+                    if (baslangic != null && varis != null && baslangic?.id == varis?.id) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.ayni_durak_olamaz),
+                            color = UyariSari,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+
+            when (val yd = yolDurumu) {
+                YolDurumu.Bos -> Unit
+
+                YolDurumu.Yukleniyor -> item(
+                    key = "yol-yukleniyor",
+                    contentType = "durum",
+                ) {
+                    KucukBilgi(stringResource(R.string.yol_araniyor), AcikMavi)
+                }
+
+                is YolDurumu.Hata -> item(
+                    key = "yol-hata",
+                    contentType = "durum",
+                ) {
+                    KucukBilgi(stringResource(R.string.yol_bulunamadi, yd.mesaj), HataKirmizi)
+                }
+
+                is YolDurumu.Basarili -> if (yd.alternatifler.isEmpty()) {
+                    item(key = "yol-bos", contentType = "durum") {
+                        KucukBilgi(stringResource(R.string.alternatif_yok), AcikMavi)
+                    }
+                } else {
+                    item(key = "yol-baslik", contentType = "baslik") {
+                        BolumBasligi(stringResource(R.string.oneriler, yd.alternatifler.size))
+                    }
+                    itemsIndexed(
+                        items = yd.alternatifler,
+                        key = { index, _ -> "yol-$index" },
+                        contentType = { _, _ -> "yol-karti" },
+                    ) { _, alternatif ->
+                        YolAlternatifiKarti(alternatif)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeciliNoktaSatiri(nokta: YolNoktasi, onDegistir: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = nokta.name.ifBlank { stringResource(R.string.isimsiz_durak) },
+                color = MetinRengi,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            val kodMetni = stringResource(R.string.kod_durak, nokta.code)
+            val idMetni = stringResource(R.string.durak_no, nokta.id)
+            val alt = buildString {
+                if (nokta.code.isNotBlank()) append(kodMetni).append(" • ")
+                append(idMetni)
+            }
+            Text(text = alt, color = AcikMavi, fontSize = 12.sp)
+        }
+        TextButton(onClick = onDegistir) {
+            Text(stringResource(R.string.degistir), color = AcikMavi)
+        }
+    }
+}
+
+@Composable
+private fun YolNoktasiSatiri(nokta: YolNoktasi, onClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = nokta.name.ifBlank { stringResource(R.string.isimsiz_durak) },
+                    color = MetinRengi,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                val kodMetni = stringResource(R.string.kod_durak, nokta.code)
+                val idMetni = stringResource(R.string.durak_no, nokta.id)
+                val alt = buildString {
+                    if (nokta.code.isNotBlank()) append(kodMetni).append(" • ")
+                    append(idMetni)
+                    if (nokta.lines.isNotEmpty()) {
+                        append(" • ")
+                        append(nokta.lines.take(4).joinToString(", "))
+                        if (nokta.lines.size > 4) append("…")
+                    }
+                }
+                Text(
+                    text = alt,
+                    color = SolukMetin,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun YolAlternatifiKarti(alternatif: YolAlternatifi) {
+    val context = LocalContext.current
+    val topluTasimaBacagi = alternatif.legs.count {
+        it.line.type != 1000 && !it.line.code.equals("Y", ignoreCase = true)
+    }
+    val aktarma = (topluTasimaBacagi - 1).coerceAtLeast(0)
+    Surface(
+        color = PanelRengi,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.sure_dk, alternatif.duration),
+                    color = MetinRengi,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(color = Mavi, shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = if (aktarma == 0) {
+                            stringResource(R.string.aktarmasiz)
+                        } else {
+                            stringResource(R.string.aktarma, aktarma)
+                        },
+                        color = MetinRengi,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            val ekBilgi = buildList {
+                if (alternatif.walkingDistance > 0) {
+                    add(context.getString(R.string.yurume_bilgi, alternatif.walkingDistance))
+                }
+                if (alternatif.waiting > 0) {
+                    add(context.getString(R.string.bekleme_bilgi, alternatif.waiting))
+                }
+                if (alternatif.distance > 0) {
+                    add(context.getString(R.string.mesafe_bilgi, alternatif.distance))
+                }
+                if (alternatif.price > 0.0) {
+                    add(
+                        context.getString(
+                            R.string.ucret_bilgi,
+                            String.format(Locale.getDefault(), "%.2f", alternatif.price),
+                        ),
+                    )
+                }
+            }.joinToString(" • ")
+            if (ekBilgi.isNotBlank()) {
+                Text(text = ekBilgi, color = AcikMavi, fontSize = 12.sp)
+            }
+            alternatif.legs.forEach { bacak ->
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.Top) {
+                    if (bacak.line.type == 1000 || bacak.line.code.equals("Y", ignoreCase = true)) {
+                        Surface(
+                            color = SolukMetin.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.yurume),
+                                color = Palet.metinYumusak,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    } else {
+                        HatRozeti(bacak.line.code)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = bacak.line.name.ifBlank { bacak.line.code.ifBlank { "—" } },
+                            color = MetinRengi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val nereden = bacak.fromStop.name
+                            .ifBlank { bacak.fromStop.display.ifBlank { "—" } }
+                        val nereye = bacak.toStop.name
+                            .ifBlank { bacak.toStop.display.ifBlank { "—" } }
+                        Text(
+                            text = "$nereden → $nereye",
+                            color = AcikMavi,
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val bacakEk = buildList {
+                            add(context.getString(R.string.sure_dk, bacak.duration))
+                            if (bacak.line.type != 1000 && bacak.distance > 0) add("${bacak.distance} m")
+                            if (bacak.line.stationCount > 0) {
+                                add(context.getString(R.string.durak_sayisi_bilgi, bacak.line.stationCount))
+                            }
+                        }.joinToString(" • ")
+                        Text(text = bacakEk, color = SolukMetin, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CanliAraclarBolumu(
+    araclar: List<Vehicle>?,
+    hata: String?,
+    sonGuncellemeMs: Long?,
+    snapshotGosteriliyor: Boolean = false,
+    tarifeTahmini: TarifeTahmini? = null,
+    seciliAracAnahtari: String? = null,
+    hedefEpochlar: Map<String, Long> = emptyMap(),
+    simdiMs: Long = System.currentTimeMillis(),
+    bayat: Boolean = false,
+    onAracSec: (Vehicle) -> Unit = {},
+) {
+    val dil = LocalDurakDil.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.canli_araclar),
+                color = MetinRengi,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            if (araclar != null) {
+                Text(
+                    text = stringResource(R.string.su_an_arac, araclar.size),
+                    color = AcikMavi,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+        if (sonGuncellemeMs != null) {
+            if (bayat && hata == null) {
+                // Ağ hatası olmasa bile son başarılı çekimden >45 sn geçtiyse bayat etiketi.
+                BildirimCubugu(
+                    metin = stringResource(
+                        R.string.bayat_veri_son_guncelleme,
+                        saatMetni(sonGuncellemeMs, dil.locale()),
+                    ),
+                    renk = UyariSari,
+                    arkaPlan = Palet.uyariArkaPlan,
+                )
+            } else {
+                Text(
+                    text = stringResource(
+                        R.string.son_guncelleme,
+                        saatMetni(sonGuncellemeMs, dil.locale()),
+                    ),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        if (snapshotGosteriliyor && araclar != null) {
+            Spacer(Modifier.height(4.dp))
+            BildirimCubugu(
+                metin = stringResource(R.string.son_basarili_arac),
+                renk = UyariSari,
+                arkaPlan = Palet.uyariArkaPlan,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        if (araclar != null && hata != null) {
+            Spacer(Modifier.height(6.dp))
+            BildirimCubugu(
+                metin = stringResource(R.string.bayat_araclar, hata.orEmpty()),
+                renk = UyariSari,
+                arkaPlan = Palet.uyariArkaPlan,
+            )
+        }
+        when {
+            araclar == null && hata == null -> {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = MaviMetin,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.araclar_getiriliyor), color = AcikMavi, fontSize = 14.sp)
+                }
+            }
+
+            araclar == null -> {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        text = stringResource(R.string.arac_bilgisi_alinamadi, hata.orEmpty()),
+                        color = HataKirmizi,
+                        fontSize = 13.sp,
+                    )
+                    if (tarifeTahmini != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.tarifeden_tahmin,
+                                stringResource(tarifeGunRes(tarifeTahmini.gun)),
+                            ),
+                            color = AcikMavi,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (tarifeTahmini.kalkisSaati != null) {
+                                stringResource(R.string.sonraki_kalkis, tarifeTahmini.kalkisSaati)
+                            } else {
+                                stringResource(R.string.bugun_kalkis_yok)
+                            },
+                            color = MetinRengi,
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.kaynak_label,
+                                if (tarifeTahmini.modelSurumu != null) {
+                                    stringResource(R.string.tarife_kaynak_model, tarifeTahmini.modelSurumu)
+                                } else {
+                                    stringResource(R.string.tarife_kaynak_api)
+                                },
+                            ),
+                            color = SolukMetin,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
+
+            araclar.isEmpty() -> {
+                Text(
+                    text = stringResource(R.string.arac_gorunmuyor),
+                    color = AcikMavi,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+
+            else -> {
+                Spacer(Modifier.height(4.dp))
+                araclar.forEach { arac ->
+                    val anahtar = aracAnahtari(arac)
+                    val kalanMetni = if (arac.timeToNearestStop > 0) {
+                        hedefEpochlar[anahtar]?.let { kalanSureMetni(it, simdiMs, dil) }
+                    } else {
+                        null
+                    }
+                    AracSatiri(
+                        arac = arac,
+                        secili = seciliAracAnahtari == anahtar,
+                        kalanMetni = kalanMetni,
+                        onClick = { onAracSec(arac) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AracSatiri(
+    arac: Vehicle,
+    secili: Boolean = false,
+    kalanMetni: String? = null,
+    onClick: () -> Unit = {},
+) {
+    val baslik = arac.plate.ifBlank { arac.busNo.ifBlank { stringResource(R.string.arac) } }
+    val konum = arac.location
+    val konumMetni = if (konum != null) {
+        String.format(
+            Locale.getDefault(),
+            "%.4f, %.4f",
+            konum.latitude,
+            konum.longitude,
+        )
+    } else {
+        stringResource(R.string.konum_yok)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (secili) PanelRengi else Color.Transparent)
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = baslik,
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.arac_hiz, arac.speed),
+                    color = AcikMavi,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            if (arac.nextStopName.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.sonraki_durak, arac.nextStopName),
+                    color = if (secili) MaviMetin else AcikMavi,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (kalanMetni != null) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.hedefe_kalan, kalanMetni),
+                    color = if (secili) MaviMetin else AcikMavi,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (secili) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = stringResource(R.string.secili_ilerleme),
+                    color = MaviMetin,
+                    fontSize = 11.sp,
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = stringResource(
+                    R.string.onceki_konum,
+                    arac.previousStopName.ifBlank { "—" },
+                    konumMetni,
+                ),
+                color = SolukMetin,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+/**
+ * P3: Seçili canlı aracın hat durakları üzerindeki ilerlemesi. Geçilen duraklar soluk,
+ * sıradaki durak vurgulu; yatay kaydırılabilir nokta şeridi.
+ */
+@Composable
+private fun HatIlerlemeCubugu(
+    duraklar: List<LineStop>,
+    ilerleme: HatIlerlemesi,
+    arac: Vehicle,
+) {
+    val siradakiAd = ilerleme.siradakiIndex.takeIf { it in duraklar.indices }
+        ?.let { duraklar[it].name }
+        ?: "—"
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 10.dp),
+    ) {
+        Text(
+            text = stringResource(
+                R.string.ilerleme_baslik,
+                arac.plate.ifBlank { arac.busNo.ifBlank { stringResource(R.string.arac) } },
+            ),
+            color = MetinRengi,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.siradaki_durak, siradakiAd),
+            color = MaviMetin,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            duraklar.forEachIndexed { index, durak ->
+                val gecildi = index < ilerleme.gecenSayisi
+                val siradaki = index == ilerleme.siradakiIndex
+                val noktaRengi = when {
+                    siradaki -> MaviMetin
+                    gecildi -> CizgiRengi
+                    else -> SolukMetin
+                }
+                val yaziRengi = when {
+                    siradaki -> MetinRengi
+                    gecildi -> SolukMetin.copy(alpha = 0.55f)
+                    else -> SolukMetin
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(76.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (siradaki) 12.dp else 8.dp)
+                            .clip(CircleShape)
+                            .background(noktaRengi),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = durak.name.ifBlank { durak.code },
+                        color = yaziRengi,
+                        fontSize = 10.sp,
+                        fontWeight = if (siradaki) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeferSaatleriBolumu(
+    seferler: List<TimetableEntry>?,
+    hata: String?,
+    yon: Int,
+    seciliGun: GunTipi,
+    onGunSec: (GunTipi) -> Unit,
+    onTekrarDene: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 8.dp),
+    ) {
+        BolumBasligi(stringResource(R.string.sefer_saatleri))
+        when {
+            seferler == null && hata == null -> KucukBilgi(
+                stringResource(R.string.sefer_saatleri_getiriliyor),
+                AcikMavi,
+            )
+
+            seferler == null -> SatirHata(mesaj = hata.orEmpty(), onTekrarDene = onTekrarDene)
+
+            seferler.isEmpty() -> KucukBilgi(stringResource(R.string.sefer_saati_yok), AcikMavi)
+
+            else -> {
+                // API aynı hat kodu için routeType 1/2 döndürüyor; yönle eşleşeni, yoksa ilkini al.
+                val secilen = seferler.firstOrNull { it.routeType == yon } ?: seferler.first()
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GunTipi.entries.forEach { gun ->
+                        SecimCipi(
+                            metin = stringResource(gun.etiketRes),
+                            secili = gun == seciliGun,
+                            onClick = { onGunSec(gun) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                val saatler = when (seciliGun) {
+                    GunTipi.HAFTA_ICI -> secilen.lineSchedules.WORKDAY
+                    GunTipi.CUMARTESI -> secilen.lineSchedules.SATURDAY
+                    GunTipi.PAZAR -> secilen.lineSchedules.SUNDAY
+                }
+                if (saatler.isEmpty()) {
+                    KucukBilgi(stringResource(R.string.bu_gun_sefer_yok), AcikMavi)
+                } else {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(items = saatler) { saat ->
+                            Surface(
+                                color = PanelRengi,
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text(
+                                    text = saat,
+                                    color = MetinRengi,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HatDurakSatiri(stop: LineStop, onClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = PanelRengi,
+                shape = CircleShape,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (stop.sequenceNo > 0) stop.sequenceNo.toString() else "•",
+                        color = AcikMavi,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stop.name.ifBlank { stringResource(R.string.isimsiz_durak) },
+                    color = MetinRengi,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.kod_durak, stop.code.ifBlank { "—" }),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun OtobusSatiri(bus: ApproachingBus, kalanMetni: String = "—") {
+    Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = bus.busCode.ifBlank { "—" },
+                        color = MaviMetin,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = bus.busName.ifBlank { stringResource(R.string.hat_bilgisi_yok) },
+                        color = Palet.metinYumusak,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = kalanMetni,
+                    color = MetinRengi,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(
+                    R.string.kalan_label,
+                    bus.remainingDistance.ifBlank { "—" },
+                    bus.nextStopName.ifBlank { "—" },
+                ),
+                color = AcikMavi,
+                fontSize = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.plaka_label, bus.plate.ifBlank { "—" }),
+                color = SolukMetin,
+                fontSize = 12.sp,
+            )
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+/** Poll'dan düşen otobüsün 60 sn boyunca soluk kalan "az önce geçti" satırı. */
+@Composable
+private fun HayaletOtobusSatiri(bus: ApproachingBus) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(0.55f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = bus.busCode.ifBlank { "—" },
+                    color = Palet.metinYumusak,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = bus.busName.ifBlank { stringResource(R.string.hat_bilgisi_yok) },
+                    color = SolukMetin,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.plaka_label, bus.plate.ifBlank { "—" }),
+                    color = SolukMetin,
+                    fontSize = 12.sp,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.az_once_gecti),
+                color = SolukMetin,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun HatRozeti(code: String) {
+    Surface(color = Mavi, shape = RoundedCornerShape(6.dp)) {
+        Text(
+            text = code.ifBlank { "—" },
+            color = DugmeYazi,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun SecimCipi(metin: String, secili: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (secili) Mavi else PanelRengi)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = metin,
+            color = if (secili) DugmeYazi else AcikMavi,
+            fontSize = 13.sp,
+            fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FavoriYildizi(
+    favoriMi: Boolean,
+    onToggle: () -> Unit,
+    pasifRenk: Color = SolukMetin,
+) {
+    IconButton(onClick = onToggle) {
+        Icon(
+            imageVector = Icons.Filled.Star,
+            contentDescription = stringResource(
+                if (favoriMi) R.string.favoriden_cikar else R.string.favorilere_ekle,
+            ),
+            tint = if (favoriMi) UyariSari else pasifRenk,
+        )
+    }
+}
+
+@Composable
+private fun GeriButonu(onGeri: () -> Unit) {
+    IconButton(onClick = onGeri) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.geri),
+            tint = MetinRengi,
+        )
+    }
+}
+
+@Composable
+private fun BolumBasligi(metin: String) {
+    Text(
+        text = metin,
+        color = MetinRengi,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun AltBaslik(metin: String) {
+    Text(
+        text = metin,
+        color = AcikMavi,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun KucukBilgi(metin: String, renk: Color) {
+    Text(
+        text = metin,
+        color = renk,
+        fontSize = 14.sp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun SatirHata(mesaj: String, onTekrarDene: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = mesaj,
+            color = HataKirmizi,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onTekrarDene) {
+            Text(stringResource(R.string.tekrar_dene), color = AcikMavi, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun BildirimCubugu(metin: String, renk: Color, arkaPlan: Color) {
+    Surface(color = arkaPlan, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = metin,
+            color = renk,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun YukleniyorGorunumu(mesaj: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator(color = MaviMetin)
+        Spacer(Modifier.height(14.dp))
+        Text(text = mesaj, color = AcikMavi, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun TamEkranHata(
+    mesaj: String,
+    onTekrarDene: () -> Unit,
+    butonMetni: String? = null,
+    butonAktif: Boolean = true,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.veri_alinamadi),
+            color = MetinRengi,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = mesaj,
+            color = AcikMavi,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onTekrarDene, enabled = butonAktif) {
+            Text(butonMetni ?: stringResource(R.string.tekrar_dene))
+        }
+    }
+}
+
+@Composable
+private fun BosDurum(mesaj: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = mesaj,
+            color = AcikMavi,
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun BosDurumKucuk(mesaj: String) {
+    Text(
+        text = mesaj,
+        color = AcikMavi,
+        fontSize = 14.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+    )
+}
+
+private fun SearchStop.toNearbyStop(): NearbyStop = NearbyStop(
+    busStopId = id.trim(),
+    busStopCode = stopCode,
+    busStopName = name,
+    latitude = latitude,
+    longitude = longitude,
+)
+
+internal fun LineStop.toNearbyStop(): NearbyStop = NearbyStop(
+    busStopId = id.trim(),
+    busStopCode = code,
+    busStopName = name,
+    latitude = location.latitude,
+    longitude = location.longitude,
+)
+
+internal fun ApiMeta.zamanMs(): Long {
+    if (fetchedAt.isNotBlank()) {
+        try {
+            return OffsetDateTime.parse(fetchedAt).toInstant().toEpochMilli()
+        } catch (_: Exception) {
+            // Biçim beklenmedikse cihaz saatine düş.
+        }
+    }
+    return System.currentTimeMillis()
+}
+
+internal fun cFallbackSorgusu(ham: String): String? {
+    val eslesme = C_FALLBACK_REGEX.find(ham) ?: return null
+    return "B/${eslesme.groupValues[1]}C"
+}
+
+internal fun yonAdi(context: Context, direction: Int): String = when (direction) {
+    1 -> context.getString(R.string.yon_gidis)
+    2 -> context.getString(R.string.yon_donus)
+    else -> context.getString(R.string.yon_genel, direction)
+}
+
+internal fun tarifeGunRes(gun: TarifeGunu): Int = when (gun) {
+    TarifeGunu.HAFTA_ICI -> R.string.gun_hafta_ici
+    TarifeGunu.CUMARTESI -> R.string.gun_cumartesi
+    TarifeGunu.PAZAR -> R.string.gun_pazar
+}
+
+private fun varsayilanGun(): GunTipi = when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
+    Calendar.SATURDAY -> GunTipi.CUMARTESI
+    Calendar.SUNDAY -> GunTipi.PAZAR
+    else -> GunTipi.HAFTA_ICI
+}
+
+/** 429: sonraki tur gecikmesi max(15 sn, min(Retry-After, 60 sn)). Diğer hatalar: 15 sn. */
+internal fun pollBeklemeMs(e: DurakHttpException): Long {
+    if (e.httpCode != 429) return POLL_ARALIGI_MS
+    val sn = (e.retryAfterSeconds ?: EN_KISA_BEKLEME_MS)
+        .coerceIn(EN_KISA_BEKLEME_MS, EN_UZUN_BEKLEME_MS)
+    return maxOf(POLL_ARALIGI_MS, sn * 1000L)
+}
+
+/**
+ * Canlı araç satırı anahtarı: plate + lineId.
+ * Plaka boşsa index'e değil içerik alanlarına dayalı sabit anahtar üretilir ("plakasiz-..." öneki
+ * normal plaka anahtarlarıyla çakışmaz).
+ */
+private fun aracAnahtari(bus: ApproachingBus): String {
+    val plaka = bus.plate.trim()
+    val hat = bus.lineId.trim()
+    if (plaka.isNotEmpty()) return "$plaka|$hat"
+    return listOf(
+        "plakasiz",
+        hat,
+        bus.busCode.trim(),
+        bus.busName.trim(),
+        bus.nextStopName.trim(),
+        bus.timeToStop.toString(),
+        bus.distanceToStop.toString(),
+    ).joinToString("|")
+}
+
+/** Canlı hat aracı satırı anahtarı: plaka (yoksa içerik) + yön bilgisi. */
+private fun aracAnahtari(arac: Vehicle): String {
+    val plaka = arac.plate.trim()
+    if (plaka.isNotEmpty()) return "$plaka|hat"
+    return listOf(
+        "plakasiz-arac",
+        arac.busNo.trim(),
+        arac.nextStopId.trim(),
+        arac.nextStopName.trim(),
+        arac.previousStopId.trim(),
+        arac.previousStopName.trim(),
+    ).joinToString("|")
+}
+
+internal fun mesafeMetni(mesafeMetre: Int, dil: Dil = Dil.TR): String = when {
+    mesafeMetre < 0 -> "—"
+    mesafeMetre < 1000 -> "$mesafeMetre m"
+    else -> String.format(
+        if (dil == Dil.EN) Locale.US else Locale.getDefault(),
+        "%.1f km",
+        mesafeMetre / 1000.0,
+    )
+}
+
+internal fun saatMetni(zamanMs: Long, locale: Locale = Locale.getDefault()): String =
+    SimpleDateFormat("HH:mm:ss", locale).format(Date(zamanMs))
+
+internal fun tarihSaatMetni(zamanMs: Long, dil: Dil): String =
+    SimpleDateFormat("dd.MM.yyyy HH:mm", dil.locale()).format(Date(zamanMs))
+
+internal fun sicaklikMetni(deger: Double?): String =
+    deger?.let { it.roundToInt().toString() } ?: "—"
+
+private fun kalanBeklemeSn(bitisMs: Long, simdiMs: Long): Int {
+    val kalan = bitisMs - simdiMs
+    if (kalan <= 0L) return 0
+    return ((kalan + 999L) / 1000L).toInt()
+}
+
+internal fun apiHataMetni(context: Context, e: Throwable): String = when (e) {
+    is DurakHttpException -> when (e.httpCode) {
+        429 -> {
+            val sn = (e.retryAfterSeconds ?: EN_KISA_BEKLEME_MS)
+                .coerceIn(EN_KISA_BEKLEME_MS, EN_UZUN_BEKLEME_MS)
+            DurakDilYardimcisi.metin(context, R.string.hata_429, sn)
+        }
+
+        in 500..599 -> DurakDilYardimcisi.metin(context, R.string.hata_5xx, e.httpCode)
+        else -> DurakDilYardimcisi.metin(context, R.string.hata_http, e.httpCode)
+    }
+
+    is IOException -> DurakDilYardimcisi.metin(context, R.string.hata_baglanti)
+    is kotlinx.serialization.SerializationException ->
+        DurakDilYardimcisi.metin(context, R.string.hata_cozumleme)
+    else -> DurakDilYardimcisi.metin(context, R.string.hata_beklenmeyen, e.javaClass.simpleName)
+}
+
+
+private fun boyutMetni(bayt: Long): String = when {
+    bayt >= 1_048_576L -> String.format(Locale.US, "%.1f MB", bayt / 1_048_576.0)
+    bayt >= 1024L -> String.format(Locale.US, "%.1f KB", bayt / 1024.0)
+    else -> "$bayt B"
+}
+
+@Composable
+private fun havaGunAdi(tarih: String, dil: Dil, bugunMu: Boolean): String {
+    if (bugunMu) return stringResource(R.string.hava_gun_bugun)
+    return remember(tarih, dil) {
+        runCatching {
+            val ad = LocalDate.parse(tarih).format(DateTimeFormatter.ofPattern("EEEE", dil.locale()))
+            ad.replaceFirstChar { ch -> if (ch.isLowerCase()) ch.titlecase(dil.locale()) else ch.toString() }
+        }.getOrDefault(tarih)
+    }
+}
+
+@Composable
+private fun RadyoNoktasi(secili: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .border(2.dp, if (secili) MaviMetin else SolukMetin, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (secili) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Mavi),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DurakAyarlarEkrani(
+    tema: DurakTemasi,
+    dil: Dil,
+    onTemaSec: (DurakTemasi) -> Unit,
+    onDilSec: (Dil) -> Unit,
+    havaOdak: Boolean,
+    onGeri: () -> Unit,
+) {
+    val context = LocalContext.current
+    val kapsam = rememberCoroutineScope()
+    val listeDurumu = rememberLazyListState()
+
+    var offlineMeta by remember { mutableStateOf<OfflineModelBilgisi?>(null) }
+    var offlineIndiriliyor by remember { mutableStateOf(false) }
+    var offlineHata by remember { mutableStateOf(false) }
+    var offlineOto by remember { mutableStateOf(AyarlarDeposu.cevrimdisiOto(context)) }
+
+    var havaVerisi by remember { mutableStateOf<HavaVerisi?>(null) }
+    var havaYukleniyor by remember { mutableStateOf(false) }
+    var havaHata by remember { mutableStateOf(false) }
+    var havaOto by remember { mutableStateOf(AyarlarDeposu.havaOto(context)) }
+
+    LaunchedEffect(Unit) {
+        offlineMeta = OfflineModelDeposu.metaBilgisi(context)
+        havaVerisi = withContext(Dispatchers.IO) { DurakHavaDeposu.oku(context) }
+    }
+    LaunchedEffect(havaOdak) {
+        if (havaOdak) listeDurumu.scrollToItem(10)
+    }
+
+    Scaffold(
+        containerColor = Lacivert,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.baslik_ayarlar),
+                        color = MetinRengi,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                navigationIcon = { GeriButonu(onGeri) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = UstBarRengi,
+                    titleContentColor = MetinRengi,
+                ),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            state = listeDurumu,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            item(key = "tema-baslik") {
+                BolumBasligi(stringResource(R.string.ayarlar_tema))
+            }
+            items(
+                items = DurakTemasi.entries,
+                key = { "tema-${it.anahtar}" },
+            ) { t ->
+                val palet = t.palet
+                val secili = t == tema
+                Surface(
+                    color = if (secili) PanelRengi else UstBarRengi,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { if (!secili) onTemaSec(t) },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadyoNoktasi(secili = secili)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(temaAdRes(t)),
+                            color = MetinRengi,
+                            fontSize = 14.sp,
+                            fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        listOf(palet.birincil, palet.arkaPlan, palet.yuzey, palet.ustBar).forEach { renk ->
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 4.dp)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(renk)
+                                    .border(1.dp, CizgiRengi, CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "dil-baslik") {
+                BolumBasligi(stringResource(R.string.ayarlar_dil))
+            }
+            item(key = "dil-secim") {
+                Surface(
+                    color = UstBarRengi,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Dil.entries.forEach { d ->
+                            val secili = d == dil
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { if (!secili) onDilSec(d) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadyoNoktasi(secili = secili)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (d == Dil.TR) R.string.dil_tr else R.string.dil_en,
+                                    ),
+                                    color = MetinRengi,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "cevrimdisi") {
+                Column {
+                    BolumBasligi(stringResource(R.string.ayarlar_cevrimdisi))
+                    val meta = offlineMeta
+                    if (meta != null) {
+                        Text(
+                            text = stringResource(
+                                R.string.cevrimdisi_ozet,
+                                meta.modelVersion,
+                                boyutMetni(meta.sizeBytes),
+                                tarihSaatMetni(meta.guncellemeMs, dil),
+                            ),
+                            color = SolukMetin,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.cevrimdisi_yok),
+                            color = SolukMetin,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = {
+                                if (!offlineIndiriliyor) {
+                                    kapsam.launch {
+                                        offlineIndiriliyor = true
+                                        offlineHata = false
+                                        val basarili = try {
+                                            OfflineModelDeposu.guncelle(context)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Throwable) {
+                                            false
+                                        }
+                                        offlineMeta = OfflineModelDeposu.metaBilgisi(context)
+                                        offlineIndiriliyor = false
+                                        offlineHata = !basarili
+                                    }
+                                }
+                            },
+                            enabled = !offlineIndiriliyor,
+                        ) {
+                            if (offlineIndiriliyor) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = DugmeYazi,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.cevrimdisi_indiriliyor))
+                            } else {
+                                Text(stringResource(R.string.cevrimdisi_indir))
+                            }
+                        }
+                    }
+                    if (offlineHata) {
+                        Text(
+                            text = stringResource(R.string.cevrimdisi_hata),
+                            color = HataKirmizi,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 12.dp, top = 2.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cevrimdisi_oto),
+                            color = MetinRengi,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = offlineOto,
+                            onCheckedChange = { yeni ->
+                                offlineOto = yeni
+                                AyarlarDeposu.cevrimdisiOtoKaydet(context, yeni)
+                                DurakHavaYonetici.periyodikPlanla(context)
+                            },
+                        )
+                    }
+                }
+            }
+            item(key = "hava") {
+                Column {
+                    BolumBasligi(stringResource(R.string.ayarlar_hava))
+                    val veri = havaVerisi
+                    if (veri != null) {
+                        Text(
+                            text = stringResource(R.string.hava_guncelleme, tarihSaatMetni(veri.fetchedAtMs, dil)),
+                            color = SolukMetin,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
+                        Text(
+                            text = stringResource(
+                                if (veri.kayitliKonum) R.string.hava_konum_kayitli else R.string.hava_konum_merkez,
+                            ),
+                            color = SolukMetin,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        AltBaslik(stringResource(R.string.hava_7gun))
+                        veri.gunler.forEachIndexed { index, gun ->
+                            val tur = havaTuru(gun.kod)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = havaGunAdi(gun.tarih, dil, bugunMu = index == 0),
+                                    color = MetinRengi,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.width(88.dp),
+                                )
+                                Text(text = havaTuruSimge(tur), fontSize = 16.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(havaTuruMetinRes(tur)),
+                                        color = MetinRengi,
+                                        fontSize = 13.sp,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.hava_max_min,
+                                            sicaklikMetni(gun.maxC),
+                                            sicaklikMetni(gun.minC),
+                                        ) + " • " + (
+                                            gun.yagis?.let { stringResource(R.string.hava_yagis, it) } ?: "—"
+                                            ),
+                                        color = AcikMavi,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.hava_veri_yok),
+                            color = SolukMetin,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Button(
+                            onClick = {
+                                if (!havaYukleniyor) {
+                                    kapsam.launch {
+                                        havaYukleniyor = true
+                                        havaHata = false
+                                        val id = DurakHavaYonetici.manuelHavaYenile(context)
+                                        val basarili = withTimeoutOrNull(40_000L) {
+                                            DurakHavaYonetici.manuelSonucBekle(context, id)
+                                        } ?: false
+                                        havaVerisi = withContext(Dispatchers.IO) { DurakHavaDeposu.oku(context) }
+                                        havaYukleniyor = false
+                                        havaHata = !basarili
+                                    }
+                                }
+                            },
+                            enabled = !havaYukleniyor,
+                        ) {
+                            if (havaYukleniyor) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = DugmeYazi,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.hava_yukleniyor))
+                            } else {
+                                Text(stringResource(R.string.hava_yenile))
+                            }
+                        }
+                    }
+                    if (havaHata) {
+                        Text(
+                            text = stringResource(R.string.hava_hata),
+                            color = HataKirmizi,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 12.dp, top = 2.dp, bottom = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.hava_oto),
+                            color = MetinRengi,
+                            fontSize = 14.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = havaOto,
+                            onCheckedChange = { yeni ->
+                                havaOto = yeni
+                                AyarlarDeposu.havaOtoKaydet(context, yeni)
+                                DurakHavaYonetici.periyodikPlanla(context)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun DurakListeOnizleme() {
+    MaterialTheme(colorScheme = DurakTemasi.varsayilan.palet.renkSemasi) {
+        DurakTemaSaglayici(DurakTemasi.varsayilan, Dil.TR) {
+        DurakListeEkrani(
+            konum = KonumSonucu(37.583816, 36.926011, ornekKonum = true, izinYok = false),
+            durum = ListeDurumu.Basarili(
+                listOf(
+                    NearbyStop("4732", "10101", "ULUCAMİİ", 18, 37.58387, 36.9262),
+                    NearbyStop("4733", "10102", "KSÜ AVŞAR KAMPÜSÜ", 1250, 37.58, 36.92),
+                ),
+            ),
+            favoriler = FavoriVerisi(
+                stops = listOf(FavoriDurak("4732", "10101", "ULUCAMİİ")),
+                lines = listOf(
+                    FavoriHat(
+                        id = 944,
+                        code = "H/44",
+                        name = "NECİP FAZIL ŞEHİR HASTANESİ - KARACASU TOKİ - ERKENEZ - KALEDİBİ (Gidiş)",
+                        direction = 1,
+                        directionName = "Gidiş",
+                    ),
+                ),
+            ),
+            onTekrarDene = {},
+            onAramaAc = {},
+            onDuyurularAc = {},
+            onAyarlarAc = {},
+            havaVerisi = null,
+            onHavaAc = {},
+            onDurakSec = {},
+            onFavoriDurakToggle = {},
+            onFavoriHatSec = {},
+            onFavoriHatKaldir = {},
+        )
+        }
+    }
+}

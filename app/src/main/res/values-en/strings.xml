@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Durak46</string>
+    <string name="widget_aciklama">First three approaching buses for your favorite stop and a second counter for the nearest one</string>
+
+    <!-- General / navigation -->
+    <string name="sekme_anasayfa">Home</string>
+    <string name="sekme_harita">Map</string>
+    <string name="baslik_yakin_duraklar">Nearby stops</string>
+    <string name="aksiyon_duyurular">Announcements</string>
+    <string name="aksiyon_arama">Search</string>
+    <string name="aksiyon_ayarlar">Settings</string>
+    <string name="baslik_ayarlar">Settings</string>
+    <string name="geri">Back</string>
+    <string name="kapat">Close</string>
+    <string name="tekrar_dene">Try again</string>
+    <string name="tekrar_dene_sn">Try again (%1$ds)</string>
+    <string name="veri_alinamadi">Could not load data</string>
+    <string name="bilinmeyen_hata">Unknown error</string>
+    <string name="isimsiz_durak">Unnamed stop</string>
+    <string name="isimsiz_hat">Unnamed line</string>
+    <string name="kod_durak">Code: %1$s</string>
+    <string name="yon_label">Direction: %1$s</string>
+    <string name="hat">Line</string>
+    <string name="arac">Vehicle</string>
+    <string name="durak_baslik_id">Stop %1$s</string>
+    <string name="durak_no">Stop #%1$s</string>
+    <string name="kod_canli">Code: %1$s • Live</string>
+    <string name="hat_baslik_id">Line %1$d</string>
+    <string name="yon_gidis">Outbound</string>
+    <string name="yon_donus">Inbound</string>
+    <string name="yon_genel">Direction %1$d</string>
+    <string name="favoriden_cikar">Remove from favorites</string>
+    <string name="favorilere_ekle">Add to favorites</string>
+    <string name="hat_rozeti_isimsiz">—</string>
+
+    <!-- Home / list -->
+    <string name="ornek_konum_izin_yok">sample location: city center (location permission denied)</string>
+    <string name="ornek_konum">sample location: city center</string>
+    <string name="konum_aliniyor">Getting location…</string>
+    <string name="yakin_duraklar_getiriliyor">Loading nearby stops…</string>
+    <string name="bolum_favoriler">Favorites</string>
+    <string name="alt_durak">Stops</string>
+    <string name="alt_hatlar">Lines</string>
+    <string name="bolum_yakin_duraklar">Nearby Stops</string>
+    <string name="yakin_durak_yok">No stops found nearby.</string>
+    <string name="son_kayitli_veri_yenileniyor">Last saved data • %1$s • refreshing…</string>
+    <string name="bayat_veri_son_guncelleme">Stale data • last update %1$s</string>
+    <string name="bayat_veri_guncellenemedi_son">Stale data • last update %1$s • could not refresh: %2$s</string>
+    <string name="bayat_veri_guncellenemedi">Stale data • could not refresh: %1$s</string>
+    <string name="son_guncelleme">last update %1$s</string>
+    <string name="hava_cipi_aciklama">Weather details</string>
+
+    <!-- Search -->
+    <string name="baslik_arama">Search</string>
+    <string name="nasil_giderim">How do I get there?</string>
+    <string name="arama_placeholder">Search lines, stops, places</string>
+    <string name="arama_ipucu">Search a line code (e.g. H44, C30), stop name or place.</string>
+    <string name="araniyor">Searching…</string>
+    <string name="sonuc_yok">No results</string>
+    <string name="arama_fallback_notu">No results for \"%1$s\"; showing results for \"%2$s\".</string>
+
+    <!-- Announcements -->
+    <string name="duyurular_getiriliyor">Loading announcements…</string>
+    <string name="duyuru_yok">No announcements published right now.</string>
+    <string name="duyuru">Announcement</string>
+
+    <!-- Stop detail -->
+    <string name="yaklasin_bildir">Notify when approaching</string>
+    <string name="dakika_kisa">%1$d min</string>
+    <string name="kesin_alarm_uyari">Exact alarm permission missing; notifications may be delayed.</string>
+    <string name="ayarlara_git">Open settings</string>
+    <string name="yaklasin_bildir_aciklama">Works in background with exact alarm permission; background check is about every 15 min. It will not fire if the app is force-stopped.</string>
+    <string name="kesin_alarm_baslik">Exact alarm permission</string>
+    <string name="kesin_alarm_dialog">Exact alarm permission is missing; notifications may be delayed. You can enable \"Alarms &amp; reminders\" for Durak46 in Settings.</string>
+    <string name="vazgec">Cancel</string>
+    <string name="veri_alinamadi_hata">Could not load data: %1$s</string>
+    <string name="canli_dakikalar_getiriliyor">Loading live minutes…</string>
+    <string name="bu_durak_yaklasan_yok">No approaching bus at this stop right now.</string>
+    <string name="kalan_label">Remaining: %1$s • %2$s</string>
+    <string name="plaka_label">Plate: %1$s</string>
+    <string name="hat_bilgisi_yok">No line info</string>
+    <string name="az_once_gecti">just passed</string>
+
+    <!-- Line detail -->
+    <string name="haritada_goster">Show on map</string>
+    <string name="duraklar_sayili">Stops (%1$d)</string>
+    <string name="duraklar">Stops</string>
+    <string name="duraklar_getiriliyor">Loading stops…</string>
+    <string name="durak_bilgisi_yok">No stop information found for this line.</string>
+    <string name="canli_araclar">Live Vehicles</string>
+    <string name="su_an_arac">%1$d vehicles now</string>
+    <string name="son_basarili_arac">Showing last successful vehicle data (offline/cache).</string>
+    <string name="bayat_araclar">Stale data • vehicles could not refresh: %1$s</string>
+    <string name="araclar_getiriliyor">Loading vehicles…</string>
+    <string name="arac_bilgisi_alinamadi">Could not load vehicle info: %1$s Retrying in about 15 s.</string>
+    <string name="tarifeden_tahmin">Timetable estimate • %1$s</string>
+    <string name="sonraki_kalkis">Next departure: %1$s (estimated; not live vehicle position)</string>
+    <string name="bugun_kalkis_yok">No more departures in today\'s timetable</string>
+    <string name="kaynak_label">Source: %1$s</string>
+    <string name="arac_gorunmuyor">No vehicles visible right now</string>
+    <string name="arac_hiz">%1$.0f km/h</string>
+    <string name="konum_yok">No location</string>
+    <string name="sonraki_durak">Next stop: %1$s</string>
+    <string name="hedefe_kalan">Remaining to target stop: %1$s</string>
+    <string name="secili_ilerleme">Selected • progress bar shown above stops</string>
+    <string name="onceki_konum">Previous: %1$s • Location: %2$s</string>
+    <string name="ilerleme_baslik">Progress • %1$s</string>
+    <string name="siradaki_durak">Next stop: %1$s</string>
+    <string name="sefer_saatleri">Timetable</string>
+    <string name="sefer_saatleri_getiriliyor">Loading timetable…</string>
+    <string name="sefer_saati_yok">No timetable found.</string>
+    <string name="bu_gun_sefer_yok">No departures for this day.</string>
+    <string name="gun_hafta_ici">Weekdays</string>
+    <string name="gun_cumartesi">Saturday</string>
+    <string name="gun_pazar">Sunday</string>
+    <string name="tarife_kaynak_model">offline model %1$s</string>
+    <string name="tarife_kaynak_api">timetable (API)</string>
+
+    <!-- Journey -->
+    <string name="baslangic">Origin</string>
+    <string name="varis">Destination</string>
+    <string name="durak_ara_ornek">Search stop (e.g. ULU)</string>
+    <string name="arama_basarisiz">Search failed: %1$s</string>
+    <string name="durak_bulunamadi">No stops found.</string>
+    <string name="yer_degistir">⇅ Swap</string>
+    <string name="yol_bul">Find route</string>
+    <string name="ayni_durak_olamaz">Origin and destination cannot be the same stop.</string>
+    <string name="yol_araniyor">Searching routes…</string>
+    <string name="yol_bulunamadi">Route not found: %1$s</string>
+    <string name="alternatif_yok">No alternative found between these stops.</string>
+    <string name="oneriler">Suggestions (%1$d)</string>
+    <string name="degistir">Change</string>
+    <string name="sure_dk">%1$d min</string>
+    <string name="aktarmasiz">Direct</string>
+    <string name="aktarma">%1$d transfers</string>
+    <string name="yurume_bilgi">Walk: %1$d m</string>
+    <string name="bekleme_bilgi">Wait: %1$d min</string>
+    <string name="mesafe_bilgi">Distance: %1$d m</string>
+    <string name="ucret_bilgi">Fare: %1$s ₺</string>
+    <string name="yurume">Walk</string>
+    <string name="durak_sayisi_bilgi">%1$d stops</string>
+
+    <!-- Map -->
+    <string name="hat_sekli_getiriliyor">Loading line shape…</string>
+    <string name="hat_sekli_bulunamadi">Line shape data not found.</string>
+    <string name="hat_sekli_alinamadi">Could not load line shape: %1$s</string>
+    <string name="hat_duraklari_alinamadi">Could not load line stops: %1$s</string>
+    <string name="araclar_alinamadi_15">Could not load vehicles: %1$s • retrying in 15 s.</string>
+    <string name="duraklar_icin_yakinlastir">Zoom in on the map to see stops.</string>
+    <string name="bayat_duraklar_guncellenemedi">Stale data • stops could not refresh: %1$s</string>
+    <string name="duraklar_alinamadi">Could not load stops: %1$s</string>
+    <string name="bolgede_durak_yok">No stops found in this area.</string>
+    <string name="konumuma_git">Go to my location</string>
+    <string name="arac_sayisi_harita">%1$d vehicles</string>
+    <string name="harita_yuklenemedi">Map could not be loaded.</string>
+    <string name="harita_yuklenemedi_detay">Map could not be loaded: %1$s</string>
+    <string name="harita_katmanlari_yuklenemedi">Map layers could not be loaded.</string>
+    <string name="harita_stili_yuklenemedi">Map style could not be loaded. Check your internet connection.</string>
+    <string name="arac_no">Vehicle no: %1$s</string>
+    <string name="harita_onceki_sonraki">Next: %1$s • Previous: %2$s</string>
+    <string name="hedefe_kalan_tilde">~%1$s to target stop</string>
+    <string name="harita_attribution">© OpenStreetMap contributors © OpenFreeMap</string>
+    <string name="harita_kuzey">N</string>
+    <string name="takip_et">Follow bus</string>
+    <string name="takip_devam">Following • tap to stop</string>
+    <string name="ek_hat_limit">At most %1$d extra lines can be shown at once.</string>
+
+    <!-- Durations -->
+    <string name="sure_sn">%1$d sec</string>
+    <string name="sure_dk_sn">%1$d min %2$d sec</string>
+    <string name="sure_simdi">now</string>
+
+    <!-- Error messages -->
+    <string name="hata_429">Too many requests (HTTP 429). Retrying in %1$ds.</string>
+    <string name="hata_5xx">Server temporarily unavailable (HTTP %1$d).</string>
+    <string name="hata_http">Request rejected (HTTP %1$d).</string>
+    <string name="hata_baglanti">Connection error. Check your internet connection.</string>
+    <string name="hata_cozumleme">Could not parse server response (unexpected data format).</string>
+    <string name="hata_beklenmeyen">Unexpected error (%1$s).</string>
+
+    <!-- Widget -->
+    <string name="widget_favori_durak">Favorite stop</string>
+    <string name="widget_favori_aciklama">First of your favorite stops</string>
+    <string name="widget_otobus_getiriliyor">Loading buses…</string>
+    <string name="widget_yaklasan_yok">No approaching bus</string>
+    <string name="widget_favori_ekle">Add a favorite stop</string>
+    <string name="widget_son_guncelleme">last update %1$s</string>
+    <string name="widget_dk">%1$d min</string>
+    <string name="widget_simdi">now</string>
+
+    <!-- Notification -->
+    <string name="bildirim_kanal_adi">Approach alerts</string>
+    <string name="bildirim_kanal_aciklama">Foreground notification for a bus approaching a favorite stop</string>
+    <string name="bildirim_baslik">Approach alert</string>
+    <string name="bildirim_metin_hatli">%1$s: line %2$s approaching in ~%3$d min (threshold: %4$d min)</string>
+    <string name="bildirim_metin">%1$s: approaching in ~%2$d min (threshold: %3$d min)</string>
+
+    <!-- Settings -->
+    <string name="ayarlar_tema">Theme</string>
+    <string name="tema_lacivert_gece">Navy Night</string>
+    <string name="tema_saf_gece">Pure Black</string>
+    <string name="tema_acik_mavi">Light Blue</string>
+    <string name="tema_turkuaz">Turquoise</string>
+    <string name="tema_mor_aksam">Purple Evening</string>
+    <string name="tema_orman_yesili">Forest Green</string>
+    <string name="ayarlar_dil">Language</string>
+    <string name="dil_tr">Turkish</string>
+    <string name="dil_en">English</string>
+    <string name="ayarlar_cevrimdisi">Offline Data</string>
+    <string name="cevrimdisi_ozet">Model: %1$s • Size: %2$s • Updated: %3$s</string>
+    <string name="cevrimdisi_yok">No offline model downloaded yet.</string>
+    <string name="cevrimdisi_indir">Download/update now</string>
+    <string name="cevrimdisi_oto">Auto refresh</string>
+    <string name="cevrimdisi_indiriliyor">Downloading…</string>
+    <string name="cevrimdisi_hata">Offline model could not be updated.</string>
+    <string name="ayarlar_hava">Weather</string>
+    <string name="hava_7gun">7-Day Forecast</string>
+    <string name="hava_guncelleme">Last update: %1$s</string>
+    <string name="hava_konum_kayitli">Location: last saved location</string>
+    <string name="hava_konum_merkez">Location: city center</string>
+    <string name="hava_yenile">Refresh now</string>
+    <string name="hava_oto">Auto-download every Sunday</string>
+    <string name="hava_veri_yok">No weather data yet.</string>
+    <string name="hava_yukleniyor">Loading weather…</string>
+    <string name="hava_hata">Weather could not be updated.</string>
+    <string name="hava_yagis">%1$d%% rain</string>
+    <string name="hava_max_min">%1$s° / %2$s°</string>
+    <string name="hava_max_min_etiketli">High %1$s° / Low %2$s°</string>
+    <string name="hava_durum_acik">Clear</string>
+    <string name="hava_durum_az_bulutlu">Mainly clear</string>
+    <string name="hava_durum_parcali">Partly cloudy</string>
+    <string name="hava_durum_kapali">Overcast</string>
+    <string name="hava_durum_sis">Fog</string>
+    <string name="hava_durum_cirpinti">Drizzle</string>
+    <string name="hava_durum_donuk_cirpinti">Freezing drizzle</string>
+    <string name="hava_durum_yagmur">Rain</string>
+    <string name="hava_durum_donuk_yagmur">Freezing rain</string>
+    <string name="hava_durum_kar">Snow</string>
+    <string name="hava_durum_saganak">Rain showers</string>
+    <string name="hava_durum_kar_saganagi">Snow showers</string>
+    <string name="hava_durum_firtina">Thunderstorm</string>
+    <string name="hava_durum_dolu_firtina">Thunderstorm with hail</string>
+    <string name="hava_durum_bilinmiyor">Unknown</string>
+    <string name="hava_gun_bugun">Today</string>
+</resources>
