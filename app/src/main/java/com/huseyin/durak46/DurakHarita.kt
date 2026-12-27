@@ -8,6 +8,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -1260,6 +1268,9 @@ internal fun HaritaEkrani(
     }
 
     val secilenArac = seciliArac
+    // Kart kapanırken çıkış animasyonu boyunca içeriği korumak için son seçili araç hatırlanır.
+    var sonSecilenArac by remember { mutableStateOf<Vehicle?>(null) }
+    SideEffect { if (secilenArac != null) sonSecilenArac = secilenArac }
     val konumHedefi = konum
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1472,15 +1483,22 @@ internal fun HaritaEkrani(
         } // sağ üst düğmeler sütunu (pusula + konum)
 
         // Seçili otobüs alt bilgi kartı (plaka/busNo, hız, sonraki+önceki durak, süre).
-        if (baglam != null && secilenArac != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 40.dp),
-            ) {
+        // Görünüp kaybolurken 250 ms fade + hafif dikey slide; sürekli animasyon yok.
+        AnimatedVisibility(
+            visible = baglam != null && secilenArac != null,
+            enter = fadeIn(tween(durationMillis = 250)) +
+                slideInVertically(tween(durationMillis = 250)) { yukseklik -> yukseklik / 4 },
+            exit = fadeOut(tween(durationMillis = 200)) +
+                slideOutVertically(tween(durationMillis = 200)) { yukseklik -> yukseklik / 4 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = 40.dp),
+        ) {
+            val gosterilenArac = secilenArac ?: sonSecilenArac
+            if (baglam != null && gosterilenArac != null) {
                 AracBilgiKarti(
-                    arac = secilenArac,
+                    arac = gosterilenArac,
                     takipAktif = takipAktif,
                     onTakipToggle = { takipAktif = !takipAktif },
                     onKapat = { seciliArac = null },
@@ -1610,10 +1628,21 @@ private fun AracBilgiKarti(
     onKapat: () -> Unit,
 ) {
     val baslik = arac.plate.ifBlank { arac.busNo }.ifBlank { stringResource(R.string.arac) }
+    // Takip çipi renk geçişi kısa tween (220 ms); konum/ölçek animasyonu yok.
+    val takipZemin by animateColorAsState(
+        targetValue = if (takipAktif) Palet.birincil else Palet.ustBar,
+        animationSpec = tween(durationMillis = 220),
+        label = "takipCipiZemin",
+    )
+    val takipYazi by animateColorAsState(
+        targetValue = if (takipAktif) Palet.birincilUzeri else Palet.metin,
+        animationSpec = tween(durationMillis = 220),
+        label = "takipCipiYazi",
+    )
     Surface(
         color = Palet.yuzey.copy(alpha = 0.95f),
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 6.dp,
+        shape = RoundedCornerShape(DurakOlcek.koseKart.dp),
+        shadowElevation = 4.dp,
     ) {
         Column(
             modifier = Modifier
@@ -1666,13 +1695,13 @@ private fun AracBilgiKarti(
             )
             Spacer(Modifier.height(6.dp))
             Surface(
-                color = if (takipAktif) Palet.birincil else Palet.ustBar,
-                shape = RoundedCornerShape(50),
+                color = takipZemin,
+                shape = RoundedCornerShape(DurakOlcek.koseHapYuzde),
                 modifier = Modifier.clickable(onClick = onTakipToggle),
             ) {
                 Text(
                     text = stringResource(if (takipAktif) R.string.takip_devam else R.string.takip_et),
-                    color = if (takipAktif) Palet.birincilUzeri else Palet.metin,
+                    color = takipYazi,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

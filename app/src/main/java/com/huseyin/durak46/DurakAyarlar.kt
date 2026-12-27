@@ -368,6 +368,26 @@ enum class DurakTemasi(val anahtar: String) {
 internal val LocalDurakPalet = staticCompositionLocalOf { DurakTemasi.varsayilan.palet }
 internal val LocalDurakDil = staticCompositionLocalOf { Dil.TR }
 
+/**
+ * Görsel yenileme ölçek sabitleri (dp). Tema paletleri (taupe) aynen korunur;
+ * ekranlar yalnızca bu sabitleri kullanır. Hap şekli için %50 köşe kullanılır.
+ */
+internal object DurakOlcek {
+    // Yarıçaplar
+    const val koseKucuk = 12
+    const val koseKart = 20
+    const val koseBuyuk = 24
+    const val koseHero = 28
+    const val koseHapYuzde = 50
+
+    // Aralıklar
+    const val boslukXs = 4
+    const val boslukS = 8
+    const val boslukM = 12
+    const val boslukL = 16
+    const val boslukXl = 24
+}
+
 @Composable
 internal fun DurakTemaSaglayici(
     tema: DurakTemasi,

@@ -14,6 +14,18 @@ internal data class HatIlerlemesi(
     val siradakiIndex: Int,
 )
 
+/**
+ * ETA halkası oranı: kalan süre / ilk görülen toplam süre.
+ * - İlk toplam bilinmiyorsa (<= 0) halka tam (1) kabul edilir.
+ * - Kalan süre ilk toplamı aşarsa (araç poll'dan düşüp daha uzak süreyle döndüyse) 1'e kırpılır.
+ * - Kalan süre negatifse 0'a kırpılır; normal durumda [0, 1] arası oran döner.
+ */
+internal fun etaHalkaOrani(kalanSn: Int, ilkToplamSn: Int): Float {
+    if (ilkToplamSn <= 0) return 1f
+    val kalan = kalanSn.coerceAtLeast(0).toFloat()
+    return (kalan / ilkToplamSn.toFloat()).coerceIn(0f, 1f)
+}
+
 internal fun hatIlerlemesiHesapla(duraklar: List<LineStop>, arac: Vehicle): HatIlerlemesi? {
     if (duraklar.isEmpty()) return null
     val siradaki = eslesenDurakIndexi(duraklar, arac.nextStopId, arac.nextStopName)

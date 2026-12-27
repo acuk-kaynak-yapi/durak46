@@ -3,6 +3,8 @@ package com.huseyin.durak46
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -11,10 +13,18 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +36,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -35,6 +48,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,9 +66,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -66,6 +77,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -82,15 +94,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.max
 import kotlin.math.roundToInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -497,31 +523,43 @@ internal fun Durak46Uygulama(
         bottomBar = {
             // Alt navigasyon yalnızca kök ekranda (Anasayfa/Harita); detay/arama/hat tam ekran kalır.
             if (ekran == Ekran.Liste) {
-                NavigationBar(
-                    containerColor = UstBarRengi,
-                    tonalElevation = 0.dp,
+                // Yüzen hap alt bar: 16dp kenar boşluğu, 28dp köşe, hafif gölge.
+                // Seçili göstergede yalnızca kısa renk/alfa geçişi var; kayma animasyonu yok.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = DurakOlcek.boslukL.dp, vertical = DurakOlcek.boslukS.dp),
                 ) {
-                    val renkler = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Palet.birincilUzeri,
-                        selectedTextColor = Palet.birincilUzeri,
-                        indicatorColor = Mavi,
-                        unselectedIconColor = SolukMetin,
-                        unselectedTextColor = SolukMetin,
-                    )
-                    NavigationBarItem(
-                        selected = kokSekme == KokSekme.ANASAYFA,
-                        onClick = { kokSekmeSec(KokSekme.ANASAYFA) },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = stringResource(R.string.sekme_anasayfa)) },
-                        label = { Text(stringResource(R.string.sekme_anasayfa)) },
-                        colors = renkler,
-                    )
-                    NavigationBarItem(
-                        selected = kokSekme == KokSekme.HARITA,
-                        onClick = { kokSekmeSec(KokSekme.HARITA) },
-                        icon = { Icon(Icons.Filled.Place, contentDescription = stringResource(R.string.sekme_harita)) },
-                        label = { Text(stringResource(R.string.sekme_harita)) },
-                        colors = renkler,
-                    )
+                    Surface(
+                        color = UstBarRengi.copy(alpha = 0.97f),
+                        shape = RoundedCornerShape(DurakOlcek.koseHero.dp),
+                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, CizgiRengi.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = DurakOlcek.boslukS.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(DurakOlcek.boslukS.dp),
+                        ) {
+                            AltGezinmeOgesi(
+                                secili = kokSekme == KokSekme.ANASAYFA,
+                                etiket = stringResource(R.string.sekme_anasayfa),
+                                ikon = Icons.Filled.Home,
+                                onClick = { kokSekmeSec(KokSekme.ANASAYFA) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            AltGezinmeOgesi(
+                                secili = kokSekme == KokSekme.HARITA,
+                                etiket = stringResource(R.string.sekme_harita),
+                                ikon = Icons.Filled.Place,
+                                onClick = { kokSekmeSec(KokSekme.HARITA) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -667,6 +705,132 @@ internal fun Durak46Uygulama(
     }
 }
 
+/**
+ * Ana ekranın üst şeridi: durum çubuğu altında alt köşeleri 28dp kıvrımlı,
+ * statik (animasyonsuz) gradyanlı hero başlık. Renkler tema paletinden türetilir.
+ */
+@Composable
+private fun GirisHeroBasligi(
+    onDuyurularAc: () -> Unit,
+    onAramaAc: () -> Unit,
+    onAyarlarAc: () -> Unit,
+) {
+    val palet = Palet
+    val ustRenk = palet.ustBar
+    val altRenk = lerp(ustRenk, palet.birincil, 0.30f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(
+                RoundedCornerShape(
+                    bottomStart = DurakOlcek.koseHero.dp,
+                    bottomEnd = DurakOlcek.koseHero.dp,
+                ),
+            )
+            .background(Brush.verticalGradient(listOf(ustRenk, altRenk)))
+            .statusBarsPadding()
+            .padding(
+                start = DurakOlcek.boslukL.dp,
+                end = DurakOlcek.boslukS.dp,
+                top = DurakOlcek.boslukS.dp,
+                bottom = DurakOlcek.boslukM.dp,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    color = palet.metin,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                )
+                Text(
+                    text = stringResource(R.string.baslik_yakin_duraklar),
+                    color = palet.ikincilMetin,
+                    fontSize = 12.sp,
+                )
+            }
+            TextButton(onClick = onDuyurularAc) {
+                Text(
+                    text = stringResource(R.string.aksiyon_duyurular),
+                    color = palet.ikincilMetin,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            IconButton(onClick = onAramaAc) {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = stringResource(R.string.aksiyon_arama),
+                    tint = palet.metin,
+                )
+            }
+            IconButton(onClick = onAyarlarAc) {
+                Icon(
+                    imageVector = Icons.Filled.Settings,
+                    contentDescription = stringResource(R.string.aksiyon_ayarlar),
+                    tint = palet.metin,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AltGezinmeOgesi(
+    secili: Boolean,
+    etiket: String,
+    ikon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Yalnızca renk/alfa geçişi (220 ms); konum/kayma animasyonu bilinçli olarak yok.
+    val icerikRengi by animateColorAsState(
+        targetValue = if (secili) Palet.birincilUzeri else SolukMetin,
+        animationSpec = tween(durationMillis = 220),
+        label = "altBarIcerik",
+    )
+    val zeminRengi by animateColorAsState(
+        targetValue = if (secili) Mavi else Color.Transparent,
+        animationSpec = tween(durationMillis = 220),
+        label = "altBarZemin",
+    )
+    val etkilesim = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(DurakOlcek.koseHapYuzde))
+            .background(zeminRengi)
+            .selectable(
+                selected = secili,
+                interactionSource = etkilesim,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = DurakOlcek.boslukM.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = ikon,
+            contentDescription = etiket,
+            tint = icerikRengi,
+        )
+        Spacer(Modifier.width(DurakOlcek.boslukS.dp))
+        Text(
+            text = etiket,
+            color = icerikRengi,
+            fontSize = 13.sp,
+            fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DurakListeEkrani(
@@ -687,49 +851,10 @@ private fun DurakListeEkrani(
     Scaffold(
         containerColor = Lacivert,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            color = MetinRengi,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = stringResource(R.string.baslik_yakin_duraklar),
-                            color = AcikMavi,
-                            fontSize = 12.sp,
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(onClick = onDuyurularAc) {
-                        Text(
-                            text = stringResource(R.string.aksiyon_duyurular),
-                            color = AcikMavi,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    IconButton(onClick = onAramaAc) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = stringResource(R.string.aksiyon_arama),
-                            tint = MetinRengi,
-                        )
-                    }
-                    IconButton(onClick = onAyarlarAc) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = stringResource(R.string.aksiyon_ayarlar),
-                            tint = MetinRengi,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = UstBarRengi,
-                    titleContentColor = MetinRengi,
-                ),
+            GirisHeroBasligi(
+                onDuyurularAc = onDuyurularAc,
+                onAramaAc = onAramaAc,
+                onAyarlarAc = onAyarlarAc,
             )
         },
     ) { padding ->
@@ -753,19 +878,21 @@ private fun DurakListeEkrani(
             val bugunHava = havaVerisi?.gunler?.firstOrNull()
             if (bugunHava != null) {
                 val tur = havaTuru(bugunHava.kod)
+                // Cam hissi: blur yok, yalnızca yarı saydam yüzey + ince kenarlık.
                 Surface(
-                    color = PanelRengi,
-                    shape = RoundedCornerShape(50),
+                    color = Palet.yuzey.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(DurakOlcek.koseHapYuzde),
+                    border = BorderStroke(1.dp, Palet.cizgi.copy(alpha = 0.55f)),
                     modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(50))
+                        .padding(horizontal = DurakOlcek.boslukL.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(DurakOlcek.koseHapYuzde))
                         .clickable(
                             onClickLabel = stringResource(R.string.hava_cipi_aciklama),
                             onClick = onHavaAc,
                         ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = DurakOlcek.boslukM.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -894,12 +1021,41 @@ private fun DurakSatiri(
     onFavoriToggle: () -> Unit,
 ) {
     val dil = LocalDurakDil.current
-    Column {
+    // Basılma hissi: yalnızca kısa (120 ms) 0.98 ölçek; graphicsLayer sayfası düzen tetiklemez.
+    val etkilesim = remember { MutableInteractionSource() }
+    val basili by etkilesim.collectIsPressedAsState()
+    val olcek by animateFloatAsState(
+        targetValue = if (basili) 0.98f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "durakKartBas",
+    )
+    Surface(
+        color = Palet.yuzey,
+        shape = RoundedCornerShape(DurakOlcek.koseKart.dp),
+        border = BorderStroke(1.dp, Palet.cizgi.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DurakOlcek.boslukL.dp, vertical = DurakOlcek.boslukXs.dp)
+            .graphicsLayer {
+                scaleX = olcek
+                scaleY = olcek
+            }
+            .clip(RoundedCornerShape(DurakOlcek.koseKart.dp))
+            .clickable(
+                interactionSource = etkilesim,
+                indication = null,
+                onClick = onClick,
+            ),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .padding(
+                    start = DurakOlcek.boslukL.dp,
+                    end = DurakOlcek.boslukXs.dp,
+                    top = DurakOlcek.boslukM.dp,
+                    bottom = DurakOlcek.boslukM.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -911,14 +1067,14 @@ private fun DurakSatiri(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(DurakOlcek.boslukXs.dp))
                 Text(
                     text = stringResource(R.string.kod_durak, stop.busStopCode.ifBlank { "—" }),
                     color = SolukMetin,
                     fontSize = 13.sp,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(DurakOlcek.boslukS.dp))
             Text(
                 text = mesafeMetni(stop.distance, dil),
                 color = AcikMavi,
@@ -927,7 +1083,6 @@ private fun DurakSatiri(
             )
             FavoriYildizi(favoriMi = favoriMi, onToggle = onFavoriToggle)
         }
-        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
     }
 }
 
@@ -937,12 +1092,26 @@ private fun FavoriDurakSatiri(
     onClick: () -> Unit,
     onFavoriKaldir: () -> Unit,
 ) {
-    Column {
+    // Ana ekrandaki durak kartlarıyla aynı yeni kart dili: 20dp köşe, yüzey rengi, ince kenarlık.
+    Surface(
+        color = Palet.yuzey,
+        shape = RoundedCornerShape(DurakOlcek.koseKart.dp),
+        border = BorderStroke(1.dp, Palet.cizgi.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DurakOlcek.boslukL.dp, vertical = DurakOlcek.boslukXs.dp)
+            .clip(RoundedCornerShape(DurakOlcek.koseKart.dp))
+            .clickable(onClick = onClick),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .padding(
+                    start = DurakOlcek.boslukL.dp,
+                    end = DurakOlcek.boslukXs.dp,
+                    top = DurakOlcek.boslukM.dp,
+                    bottom = DurakOlcek.boslukM.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -963,7 +1132,6 @@ private fun FavoriDurakSatiri(
             }
             FavoriYildizi(favoriMi = true, onToggle = onFavoriKaldir)
         }
-        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
     }
 }
 
@@ -973,12 +1141,26 @@ private fun FavoriHatSatiri(
     onClick: () -> Unit,
     onFavoriKaldir: () -> Unit,
 ) {
-    Column {
+    // Ana ekrandaki durak kartlarıyla aynı yeni kart dili: 20dp köşe, yüzey rengi, ince kenarlık.
+    Surface(
+        color = Palet.yuzey,
+        shape = RoundedCornerShape(DurakOlcek.koseKart.dp),
+        border = BorderStroke(1.dp, Palet.cizgi.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DurakOlcek.boslukL.dp, vertical = DurakOlcek.boslukXs.dp)
+            .clip(RoundedCornerShape(DurakOlcek.koseKart.dp))
+            .clickable(onClick = onClick),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .padding(
+                    start = DurakOlcek.boslukL.dp,
+                    end = DurakOlcek.boslukXs.dp,
+                    top = DurakOlcek.boslukM.dp,
+                    bottom = DurakOlcek.boslukM.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HatRozeti(hat.code)
@@ -1001,7 +1183,6 @@ private fun FavoriHatSatiri(
             }
             FavoriYildizi(favoriMi = true, onToggle = onFavoriKaldir)
         }
-        HorizontalDivider(color = CizgiRengi, thickness = 1.dp)
     }
 }
 
@@ -1212,6 +1393,10 @@ private fun DurakDetayEkrani(
     var snapshotGosteriliyor by remember(stop.busStopId) { mutableStateOf(false) }
     // Hedef-çapalı geri sayım: anahtar (plaka+hat) -> hedef varış epoch ms.
     var busHedefleri by remember(stop.busStopId) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    // ETA halkası için araç anahtarı -> ekran oturumunda ilk görülen toplam süre (sn).
+    // Satır LazyColumn'dan düşüp geri geldiğinde (poll'da geçici olarak kaybolup dönünce)
+    // ilk toplam sıfırlanmasın; halka 1'e sıçramasın diye satır composition'ından bağımsız tutulur.
+    val ilkToplamlar = remember(stop.busStopId) { mutableMapOf<String, Int>() }
     // Kaybolan otobüslerin 60 sn'lik "az önce geçti" satırları ve önceki turun canlı listesi.
     var hayaletler by remember(stop.busStopId) { mutableStateOf<List<HayaletOtobus>>(emptyList()) }
     var oncekiCanli by remember(stop.busStopId) { mutableStateOf<List<ApproachingBus>>(emptyList()) }
@@ -1576,11 +1761,21 @@ private fun DurakDetayEkrani(
                         key = { "canli:${aracAnahtari(it)}" },
                         contentType = { "bus" },
                     ) { bus ->
-                        val hedef = busHedefleri[aracAnahtari(bus)]
+                        val anahtar = aracAnahtari(bus)
+                        val hedef = busHedefleri[anahtar]
+                        val kayitliIlk = ilkToplamlar[anahtar]
+                        // İlk toplam yoksa bu karede mevcut süreyi kullan; kalıcı kaydı SideEffect ile yap.
+                        val ilkToplam = kayitliIlk ?: bus.timeToStop.takeIf { it > 0 } ?: 0
+                        if (kayitliIlk == null && bus.timeToStop > 0) {
+                            SideEffect {
+                                if (anahtar !in ilkToplamlar) ilkToplamlar[anahtar] = bus.timeToStop
+                            }
+                        }
                         // Kalan süre sunucu metninden değil, hedef epoch - yerel tick'ten gelir.
                         OtobusSatiri(
                             bus = bus,
                             kalanMetni = if (hedef != null) kalanSureMetni(hedef, simdiMs, dil) else "—",
+                            ilkToplamSn = ilkToplam,
                         )
                     }
                     items(
@@ -2891,52 +3086,173 @@ private fun HatIlerlemeCubugu(
             fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(DurakOlcek.boslukS.dp))
+        val n = duraklar.size
+        // Araç noktası, geçilen son durak ile sıradaki durak arasında eğri üzerinde konumlanır.
+        val hedefT = if (n <= 1) {
+            0f
+        } else {
+            ((ilerleme.gecenSayisi - 0.5f).coerceIn(0f, (n - 1).toFloat())) / (n - 1).toFloat()
+        }
+        val aracAnahtar = aracAnahtari(arac)
+        // Yalnızca veri güncellemesi hedefT'yi değiştirince 400 ms tek seferlik tween.
+        val ilerlemeAnim = remember(aracAnahtar, n) { Animatable(hedefT) }
+        LaunchedEffect(hedefT) {
+            ilerlemeAnim.animateTo(hedefT, animationSpec = tween(durationMillis = 400))
+        }
+        val cizgiRenk = CizgiRengi
+        val ilerlemeRenk = Mavi
+        val vurguRenk = MaviMetin
+        val gecmisRenk = CizgiRengi
+        val solukRenk = SolukMetin
+        val metinRenk = MetinRengi
+        val aracRenk = UyariSari
+        val aracIcRenk = Palet.ustBar
+        val etiketKalemi = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
+        val genislikDp = maxOf(340f, 96f + (n - 1).coerceAtLeast(0) * 96f)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 4.dp),
         ) {
-            duraklar.forEachIndexed { index, durak ->
-                val gecildi = index < ilerleme.gecenSayisi
-                val siradaki = index == ilerleme.siradakiIndex
-                val noktaRengi = when {
-                    siradaki -> MaviMetin
-                    gecildi -> CizgiRengi
-                    else -> SolukMetin
+            Canvas(
+                modifier = Modifier
+                    .width(genislikDp.dp)
+                    .height(156.dp),
+            ) {
+                if (n == 0) return@Canvas
+                val sol = 48.dp.toPx()
+                val aralik = 96.dp.toPx()
+                val tabanY = 64.dp.toPx()
+                val dalgaAmp = 18.dp.toPx()
+                // Şema noktaları: durak sırası korunur, hafif dalgalı yerleşim eğriyi görünür kılar.
+                val noktalar = List(n) { i ->
+                    val dalga = when (i % 4) {
+                        1 -> dalgaAmp
+                        3 -> -dalgaAmp
+                        else -> 0f
+                    }
+                    EgriNoktasi(sol + i * aralik, tabanY + dalga)
                 }
-                val yaziRengi = when {
-                    siradaki -> MetinRengi
-                    gecildi -> SolukMetin.copy(alpha = 0.55f)
-                    else -> SolukMetin
+                val segmentler = catmullRomSegmentleri(noktalar)
+                val tamYol = Path().apply {
+                    if (segmentler.isNotEmpty()) {
+                        moveTo(segmentler[0].baslangic.x, segmentler[0].baslangic.y)
+                        segmentler.forEach { s ->
+                            cubicTo(s.kontrol1.x, s.kontrol1.y, s.kontrol2.x, s.kontrol2.y, s.bitis.x, s.bitis.y)
+                        }
+                    }
                 }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(76.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (siradaki) 12.dp else 8.dp)
-                            .clip(CircleShape)
-                            .background(noktaRengi),
+                drawPath(
+                    path = tamYol,
+                    color = cizgiRenk,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                val t = ilerlemeAnim.value.coerceIn(0f, 1f)
+                if (segmentler.isNotEmpty() && t > 0f) {
+                    val gecmisYol = Path()
+                    val adim = 48
+                    val ilk = egriNoktasi(segmentler, 0f)!!
+                    gecmisYol.moveTo(ilk.x, ilk.y)
+                    for (k in 1..adim) {
+                        val p = egriNoktasi(segmentler, t * k / adim)!!
+                        gecmisYol.lineTo(p.x, p.y)
+                    }
+                    drawPath(
+                        path = gecmisYol,
+                        color = ilerlemeRenk,
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = durak.name.ifBlank { durak.code },
-                        color = yaziRengi,
-                        fontSize = 10.sp,
-                        fontWeight = if (siradaki) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
+                }
+                val etiketGenislik = 88.dp.toPx()
+                val ilkSatirY = 124.dp.toPx()
+                val satirAraligi = 13.sp.toPx()
+                val etiketBoyutu = 10.sp.toPx()
+                noktalar.forEachIndexed { index, nokta ->
+                    val gecildi = index < ilerleme.gecenSayisi
+                    val siradaki = index == ilerleme.siradakiIndex
+                    val noktaRengi = when {
+                        siradaki -> vurguRenk
+                        gecildi -> gecmisRenk
+                        else -> solukRenk
+                    }
+                    drawCircle(
+                        color = noktaRengi,
+                        radius = if (siradaki) 6.dp.toPx() else 4.dp.toPx(),
+                        center = Offset(nokta.x, nokta.y),
+                    )
+                    val yaziRengi = when {
+                        siradaki -> metinRenk
+                        gecildi -> solukRenk.copy(alpha = 0.55f)
+                        else -> solukRenk
+                    }
+                    etiketKalemi.color = yaziRengi.toArgb()
+                    etiketKalemi.typeface = if (siradaki) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                    etiketKalemi.textSize = etiketBoyutu
+                    val ad = duraklar[index].name.ifBlank { duraklar[index].code }
+                    val satirlar = ikiSatirMetin(etiketKalemi, ad, etiketGenislik)
+                    satirlar.forEachIndexed { satirIndex, satir ->
+                        drawContext.canvas.nativeCanvas.drawText(
+                            satir,
+                            nokta.x,
+                            ilkSatirY + satirIndex * satirAraligi,
+                            etiketKalemi,
+                        )
+                    }
+                }
+                val aracNoktasi = egriNoktasi(segmentler, t)
+                if (aracNoktasi != null) {
+                    drawCircle(
+                        color = aracRenk,
+                        radius = 8.dp.toPx(),
+                        center = Offset(aracNoktasi.x, aracNoktasi.y),
+                    )
+                    drawCircle(
+                        color = aracIcRenk,
+                        radius = 3.dp.toPx(),
+                        center = Offset(aracNoktasi.x, aracNoktasi.y),
                     )
                 }
             }
         }
     }
+}
+
+/** Canvas etiketi için en fazla iki satırlık sığdırma (kelime sınırı, sığmayan "…" ile kırpılır). */
+private fun ikiSatirMetin(paint: Paint, metin: String, azamiGenislik: Float): List<String> {
+    val temiz = metin.trim().ifBlank { "—" }
+    if (paint.measureText(temiz) <= azamiGenislik) return listOf(temiz)
+    val kelimeler = temiz.split(Regex("\\s+"))
+    if (kelimeler.size > 1) {
+        var ilk = ""
+        var kalanBaslangic = 0
+        for (i in kelimeler.indices) {
+            val deneme = if (ilk.isEmpty()) kelimeler[i] else "$ilk ${kelimeler[i]}"
+            if (ilk.isEmpty() || paint.measureText(deneme) <= azamiGenislik) {
+                ilk = deneme
+                kalanBaslangic = i + 1
+                if (paint.measureText(deneme) > azamiGenislik) break
+            } else {
+                break
+            }
+        }
+        if (kalanBaslangic < kelimeler.size) {
+            val kalan = kelimeler.subList(kalanBaslangic, kelimeler.size).joinToString(" ")
+            return listOf(kirpMetin(paint, ilk, azamiGenislik), kirpMetin(paint, kalan, azamiGenislik))
+        }
+        return listOf(kirpMetin(paint, ilk, azamiGenislik))
+    }
+    return listOf(kirpMetin(paint, temiz, azamiGenislik))
+}
+
+private fun kirpMetin(paint: Paint, metin: String, azamiGenislik: Float): String {
+    if (paint.measureText(metin) <= azamiGenislik) return metin
+    var uzunluk = metin.length
+    while (uzunluk > 1 && paint.measureText(metin.substring(0, uzunluk) + "…") > azamiGenislik) {
+        uzunluk--
+    }
+    return metin.substring(0, uzunluk).trimEnd() + "…"
 }
 
 @Composable
@@ -3063,7 +3379,22 @@ private fun HatDurakSatiri(stop: LineStop, onClick: () -> Unit) {
 }
 
 @Composable
-private fun OtobusSatiri(bus: ApproachingBus, kalanMetni: String = "—") {
+private fun OtobusSatiri(
+    bus: ApproachingBus,
+    kalanMetni: String = "—",
+    ilkToplamSn: Int,
+) {
+    // ETA halkası: ekran oturumunda ilk görülen toplam süreye göre kalan oran.
+    // İlk toplam ebeveynde araç anahtarı bazında saklanır; satır poll'dan düşüp geri dönse de
+    // sıfırlanmaz, böylece halka 1'e sıçramaz. Hesap saf fonksiyonda (etaHalkaOrani).
+    val hedefOran = etaHalkaOrani(kalanSn = bus.timeToStop, ilkToplamSn = ilkToplamSn)
+    // Darbe yalnızca veri değişince (timeToStop değişince) 1 sn tween; saniyelik geri sayım tetiklemez.
+    val halka = remember { Animatable(hedefOran) }
+    LaunchedEffect(bus.timeToStop) {
+        halka.animateTo(hedefOran, animationSpec = tween(durationMillis = 1000))
+    }
+    val halkaRenk = MaviMetin
+    val halkaZemin = CizgiRengi
     Column {
         Column(
             modifier = Modifier
@@ -3087,7 +3418,27 @@ private fun OtobusSatiri(bus: ApproachingBus, kalanMetni: String = "—") {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(DurakOlcek.boslukM.dp))
+                Canvas(modifier = Modifier.size(44.dp)) {
+                    val kalinlik = 3.dp.toPx()
+                    drawArc(
+                        color = halkaZemin,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = kalinlik, cap = StrokeCap.Round),
+                    )
+                    if (halka.value > 0f) {
+                        drawArc(
+                            color = halkaRenk,
+                            startAngle = -90f,
+                            sweepAngle = 360f * halka.value,
+                            useCenter = false,
+                            style = Stroke(width = kalinlik, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(DurakOlcek.boslukS.dp))
                 Text(
                     text = kalanMetni,
                     color = MetinRengi,
@@ -3168,13 +3519,13 @@ private fun HayaletOtobusSatiri(bus: ApproachingBus) {
 
 @Composable
 private fun HatRozeti(code: String) {
-    Surface(color = Mavi, shape = RoundedCornerShape(6.dp)) {
+    Surface(color = Mavi, shape = RoundedCornerShape(DurakOlcek.koseHapYuzde)) {
         Text(
             text = code.ifBlank { "—" },
             color = DugmeYazi,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = DurakOlcek.boslukM.dp, vertical = DurakOlcek.boslukXs.dp),
         )
     }
 }
@@ -3610,38 +3961,65 @@ private fun DurakAyarlarEkrani(
             ) { t ->
                 val palet = t.palet
                 val secili = t == tema
+                // Seçili temada sabit belirgin kenarlık (animasyonlu halka genişliği yok).
                 Surface(
                     color = if (secili) PanelRengi else UstBarRengi,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(DurakOlcek.koseBuyuk.dp),
+                    border = if (secili) {
+                        BorderStroke(2.dp, palet.birincil)
+                    } else {
+                        BorderStroke(1.dp, CizgiRengi.copy(alpha = 0.55f))
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .padding(horizontal = DurakOlcek.boslukL.dp, vertical = DurakOlcek.boslukXs.dp)
+                        .clip(RoundedCornerShape(DurakOlcek.koseBuyuk.dp))
                         .clickable { if (!secili) onTemaSec(t) },
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.padding(horizontal = DurakOlcek.boslukM.dp, vertical = 10.dp),
                     ) {
-                        RadyoNoktasi(secili = secili)
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(temaAdRes(t)),
-                            color = MetinRengi,
-                            fontSize = 14.sp,
-                            fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        listOf(palet.birincil, palet.arkaPlan, palet.yuzey, palet.ustBar).forEach { renk ->
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 4.dp)
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(renk)
-                                    .border(1.dp, CizgiRengi, CircleShape),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadyoNoktasi(secili = secili)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(temaAdRes(t)),
+                                color = MetinRengi,
+                                fontSize = 14.sp,
+                                fontWeight = if (secili) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
                             )
+                            listOf(palet.birincil, palet.arkaPlan, palet.yuzey, palet.ustBar).forEach { renk ->
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = 4.dp)
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(renk)
+                                        .border(1.dp, CizgiRengi, CircleShape),
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(DurakOlcek.boslukS.dp))
+                        // Statik tema önizleme şeridi: o temanın ana renklerinden gradyan.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(DurakOlcek.koseHapYuzde))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            palet.birincil,
+                                            palet.vurguMetin,
+                                            palet.panel,
+                                            palet.arkaPlan,
+                                        ),
+                                    ),
+                                ),
+                        )
                     }
                 }
             }

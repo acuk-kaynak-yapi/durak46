@@ -12,6 +12,8 @@ local.properties
 *.keystore
 *.jks
 debug.keystore
+release.keystore
+release-signing.properties
 
 # IDE / araç dosyaları
 *.iml

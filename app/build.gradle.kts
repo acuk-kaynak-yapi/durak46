@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+// Release imzası: proje kökündeki release-signing.properties (repo dışı, izin 600) varsa okunur.
+// Dosya yoksa "release" signingConfig tanımlanmaz; release çıktısı imzasız kalır, debug etkilenmez.
+val releaseImzaDosyasi = rootProject.file("release-signing.properties")
+val releaseImzaOzellikleri = Properties().apply {
+    if (releaseImzaDosyasi.isFile) {
+        releaseImzaDosyasi.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -16,14 +27,22 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (releaseImzaDosyasi.isFile) {
+            create("release") {
+                storeFile = rootProject.file(releaseImzaOzellikleri.getProperty("storeFile"))
+                storePassword = releaseImzaOzellikleri.getProperty("storePassword")
+                keyAlias = releaseImzaOzellikleri.getProperty("keyAlias")
+                keyPassword = releaseImzaOzellikleri.getProperty("keyPassword")
+            }
+        }
     }
 
     defaultConfig {
         applicationId = "com.huseyin.durak46"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
         ndk {
             // Yalnız arm64-v8a (Redmi Note 13); x86/x86_64 emülatör ABI'leri pakete alınmaz.
             abiFilters += listOf("arm64-v8a")
@@ -35,7 +54,11 @@ android {
             signingConfig = signingConfigs.getByName("debugLocal")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (releaseImzaDosyasi.isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
