@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.CertificatePinner
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -465,6 +466,12 @@ class DurakApi(context: Context) {
     }
     private val httpIstemcisi = OkHttpClient.Builder()
         .dispatcher(dispatcher)
+        // TLS pinning: mithrixa.com ara sertifikası (Let's Encrypt YE2) SPKI SHA-256.
+        .certificatePinner(
+            CertificatePinner.Builder()
+                .add("mithrixa.com", "sha256/s/tdAOmUzd8syaTuqfgGvFcn6DzA5Cmb+Vby1ST+U3Y=")
+                .build()
+        )
         .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(STATIK_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .callTimeout(STATIK_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
