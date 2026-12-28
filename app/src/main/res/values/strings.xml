@@ -243,4 +243,45 @@
     <string name="hava_durum_dolu_firtina">Dolu fırtınası</string>
     <string name="hava_durum_bilinmiyor">Bilinmiyor</string>
     <string name="hava_gun_bugun">Bugün</string>
+    <string name="yol_servis_hatasi">Yolculuk servisi hata döndürdü.</string>
+    <string name="ayarlar_sesli_alarm">Sesli alarm</string>
+    <string name="ayarlar_sesli_alarm_aciklama">Yaklaşınca bildir alarmında hat, durak ve kalan süreyi sesli okur.</string>
+    <string name="sesli_alarm_cumle_hatli">%1$s hattı %2$s durağına yaklaşıyor, %3$d dakika kaldı.</string>
+    <string name="sesli_alarm_cumle_hatsiz">%1$s durağına yaklaşıyor, %2$d dakika kaldı.</string>
+    <string name="tema_gun_batimi">Gün Batımı</string>
+    <string name="tema_altin_gece">Altın Gece</string>
+    <string name="tema_monokrom">Monokrom</string>
+    <string name="tema_toprak_kahve">Toprak Kahve</string>
+    <string name="tema_seker_pembe">Şeker Pembe</string>
+    <string name="tema_mercan">Mercan</string>
+    <!-- Paylaşım -->
+    <string name="paylasim_aksiyon">Paylaş</string>
+    <string name="paylasim_durak_baslik">Durağı paylaş</string>
+    <string name="paylasim_hat_baslik">Hattı paylaş</string>
+    <string name="paylasim_durak">%1$s (Kod: %2$s) — %3$s</string>
+    <string name="paylasim_durak_kodsuz">%1$s — %2$s</string>
+    <string name="paylasim_hat">%1$s hattı: %2$s — %3$s</string>
+    <!-- Favori grupları -->
+    <string name="favori_grup_tumu">Tümü</string>
+    <string name="favori_grup_genel">Genel</string>
+    <string name="favori_grup_ev">Ev</string>
+    <string name="favori_grup_okul">Okul</string>
+    <string name="favori_grup_degistir">Grubu değiştir</string>
+    <string name="favori_grup_bos">Bu grupta favori durak yok.</string>
+    <!-- Veri durumu -->
+    <string name="ayarlar_veri_durumu">Veri durumu</string>
+    <string name="veri_durumu_yenile">Yenile</string>
+    <string name="veri_durumu_kontrol_ediliyor">Kontrol ediliyor…</string>
+    <string name="veri_durumu_api_saglikli">API: sağlıklı</string>
+    <string name="veri_durumu_api_erisilemiyor">API: erişilemiyor</string>
+    <string name="veri_durumu_api_bilinmiyor">API: henüz kontrol edilmedi</string>
+    <string name="veri_durumu_son_veri">Son başarılı veri: %1$s</string>
+    <string name="veri_durumu_son_veri_yok">Son başarılı veri kaydı yok</string>
+    <string name="veri_durumu_tazelik_taze">Veri tazeliği: taze (%1$s)</string>
+    <string name="veri_durumu_tazelik_bayat">Veri tazeliği: bayat (%1$s)</string>
+    <string name="veri_durumu_tazelik_yok">Veri tazeliği: kayıt yok</string>
+    <string name="veri_durumu_offline">Çevrimdışı model: %1$s • %2$s</string>
+    <string name="veri_durumu_offline_yok">Çevrimdışı model: yok</string>
+    <!-- Araç kartı -->
+    <string name="arac_hat_kodu">Hat %1$s</string>
 </resources>

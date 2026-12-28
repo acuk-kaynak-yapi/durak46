@@ -243,4 +243,45 @@
     <string name="hava_durum_dolu_firtina">Thunderstorm with hail</string>
     <string name="hava_durum_bilinmiyor">Unknown</string>
     <string name="hava_gun_bugun">Today</string>
+    <string name="yol_servis_hatasi">Journey service returned an error.</string>
+    <string name="ayarlar_sesli_alarm">Voice alarm</string>
+    <string name="ayarlar_sesli_alarm_aciklama">Reads the line, stop and remaining time aloud when the approach alarm fires.</string>
+    <string name="sesli_alarm_cumle_hatli">Line %1$s is approaching %2$s stop, %3$d min left.</string>
+    <string name="sesli_alarm_cumle_hatsiz">Approaching %1$s stop, %2$d min left.</string>
+    <string name="tema_gun_batimi">Sunset</string>
+    <string name="tema_altin_gece">Golden Night</string>
+    <string name="tema_monokrom">Monochrome</string>
+    <string name="tema_toprak_kahve">Earthy Brown</string>
+    <string name="tema_seker_pembe">Sugar Pink</string>
+    <string name="tema_mercan">Coral</string>
+    <!-- Share -->
+    <string name="paylasim_aksiyon">Share</string>
+    <string name="paylasim_durak_baslik">Share stop</string>
+    <string name="paylasim_hat_baslik">Share line</string>
+    <string name="paylasim_durak">%1$s (Code: %2$s) — %3$s</string>
+    <string name="paylasim_durak_kodsuz">%1$s — %2$s</string>
+    <string name="paylasim_hat">Line %1$s: %2$s — %3$s</string>
+    <!-- Favorite groups -->
+    <string name="favori_grup_tumu">All</string>
+    <string name="favori_grup_genel">General</string>
+    <string name="favori_grup_ev">Home</string>
+    <string name="favori_grup_okul">School</string>
+    <string name="favori_grup_degistir">Change group</string>
+    <string name="favori_grup_bos">No favorite stops in this group.</string>
+    <!-- Data status -->
+    <string name="ayarlar_veri_durumu">Data status</string>
+    <string name="veri_durumu_yenile">Refresh</string>
+    <string name="veri_durumu_kontrol_ediliyor">Checking…</string>
+    <string name="veri_durumu_api_saglikli">API: healthy</string>
+    <string name="veri_durumu_api_erisilemiyor">API: unreachable</string>
+    <string name="veri_durumu_api_bilinmiyor">API: not checked yet</string>
+    <string name="veri_durumu_son_veri">Last successful data: %1$s</string>
+    <string name="veri_durumu_son_veri_yok">No successful data record yet</string>
+    <string name="veri_durumu_tazelik_taze">Data freshness: fresh (%1$s)</string>
+    <string name="veri_durumu_tazelik_bayat">Data freshness: stale (%1$s)</string>
+    <string name="veri_durumu_tazelik_yok">Data freshness: no record</string>
+    <string name="veri_durumu_offline">Offline model: %1$s • %2$s</string>
+    <string name="veri_durumu_offline_yok">Offline model: none</string>
+    <!-- Vehicle card -->
+    <string name="arac_hat_kodu">Line %1$s</string>
 </resources>

@@ -231,9 +231,15 @@ internal object DurakAlarmYonetici {
     }
 }
 
-/** Tek seferlik alarmın alıcısı: bildirimi postalar ve widget'ı tazeler. */
+/** Tek seferlik alarmın alıcısı: bildirimi postalar, sesli alarmı başlatır ve widget'ı tazeler. */
 class DurakAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_SES_DURDUR) {
+            DurakSesliAlarm.durdur()
+            return
+        }
+        val bekleyen = goAsync()
+        var sesliyeDevredildi = false
         try {
             val stopId = intent.getStringExtra(DurakAlarmYonetici.EXTRA_STOP_ID)?.trim().orEmpty()
             if (stopId.isEmpty()) return
@@ -258,9 +264,31 @@ class DurakAlarmReceiver : BroadcastReceiver() {
                 kalanSn = kalanSn,
             )
             DurakWidgetYonetici.widgetTazele(context)
+            if (AyarlarDeposu.sesliAlarm(context)) {
+                val dil = AyarlarDeposu.dil(context)
+                val kalanDk = ((kalanSn + 59) / 60).coerceAtLeast(1)
+                val durakAdi = stopAdi.ifBlank {
+                    DurakDilYardimcisi.metin(context, R.string.isimsiz_durak)
+                }
+                val sablon = SesliAlarmSablonu(
+                    hatli = DurakDilYardimcisi.metin(context, R.string.sesli_alarm_cumle_hatli),
+                    hatsiz = DurakDilYardimcisi.metin(context, R.string.sesli_alarm_cumle_hatsiz),
+                )
+                val cumle = sesliAlarmCumlesi(hatKodu, durakAdi, kalanDk, dil, sablon)
+                DurakSesliAlarm.baslat(context, cumle, dil) {
+                    runCatching { bekleyen.finish() }
+                }
+                sesliyeDevredildi = true
+            }
         } catch (_: Throwable) {
             // Alarm/bildirim hatası alıcıyı ve uygulamayı çökertmez.
+        } finally {
+            if (!sesliyeDevredildi) runCatching { bekleyen.finish() }
         }
+    }
+
+    companion object {
+        internal const val ACTION_SES_DURDUR = "com.huseyin.durak46.action.SESLI_ALARM_DURDUR"
     }
 }
 

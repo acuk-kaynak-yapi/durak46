@@ -13,7 +13,7 @@ class YeniOzelliklerTest {
 
     @Test
     fun temaAltiTemaVarsayilaniLacivertGece() {
-        assertEquals(6, DurakTemasi.entries.size)
+        assertEquals(12, DurakTemasi.entries.size)
         assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.varsayilan)
         assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.fromString(null))
         assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.fromString(""))
@@ -38,6 +38,27 @@ class YeniOzelliklerTest {
         assertTrue(DurakTemasi.MOR_AKSAM.palet.koyu)
         assertTrue(DurakTemasi.ORMAN_YESILI.palet.koyu)
         assertEquals(false, DurakTemasi.ACIK_MAVI.palet.koyu)
+    }
+
+    @Test
+    fun journeysErrorAlaniCozulurVeMesajiTasinir() {
+        val govde = """
+            {"data":{"data":[],"error":{"code":404,"detail":"rota_yok","message":"Uygun rota bulunamadı"}},"meta":{"fetched_at":"2026-12-28T10:00:00Z"}}
+        """.trimIndent()
+        val veri = yolYanitiniCoz(govde)
+        assertEquals(0, veri.items.size)
+        assertNotNull(veri.error)
+        val sonuc = YolSonucu(veri.items, veri.error)
+        assertEquals("Uygun rota bulunamadı", sonuc.hataMesaji)
+    }
+
+    @Test
+    fun journeysErrorYoksaHataMesajiBos() {
+        val veri = yolYanitiniCoz("""{"data":{"data":[]},"meta":{}}""")
+        assertNull(veri.error)
+        assertEquals("", YolSonucu(veri.items, veri.error).hataMesaji)
+        val detayli = yolYanitiniCoz("""{"data":{"error":{"code":1,"detail":"ayrinti","message":"  "}},"meta":{}}""")
+        assertEquals("ayrinti", YolSonucu(detayli.items, detayli.error).hataMesaji)
     }
 
     // --- Dil ---

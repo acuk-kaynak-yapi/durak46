@@ -337,13 +337,242 @@ private val ORMAN_YESILI_PALET = TemaPaleti(
     widgetVurguYazi = Color(0xFFFFFFFF),
 )
 
+
+private val GUN_BATIMI_PALET = TemaPaleti(
+    koyu = true,
+    arkaPlan = Color(0xFF1C0F08),
+    ustBar = Color(0xFF26160B),
+    yuzey = Color(0xFF22130A),
+    panel = Color(0xFF3A2213),
+    birincil = Color(0xFFF97316),
+    birincilUzeri = Color(0xFF1C0F08),
+    ikincilMetin = Color(0xFFFDBA74),
+    vurguMetin = Color(0xFFFB923C),
+    solukMetin = Color(0xFFD6B8A0),
+    metin = Color(0xFFFFF7ED),
+    metinYumusak = Color(0xFFFFE4CC),
+    cizgi = Color(0xFF4A2C18),
+    uyari = Color(0xFFFBBF24),
+    uyariArkaPlan = Color(0xFF3A2A0C),
+    hata = Color(0xFFF87171),
+    hataArkaPlan = Color(0xFF3A1A18),
+    haritaStilUri = HARITA_STIL_DARK,
+    haritaArkaPlan = Color(0xFF1C0F08),
+    haritaHat = Color(0xFFFB923C),
+    haritaHatHalo = Color(0xFFFFF7ED),
+    haritaDurak = Color(0xFFEA580C),
+    haritaDurakHalka = Color(0xFFFBBF24),
+    haritaHatDurak = Color(0xFFFB923C),
+    haritaKume = Color(0xFF9A3412),
+    haritaKumeCizgi = Color(0xFFFDBA74),
+    haritaArac = Color(0xFFFACC15),
+    haritaAracOk = Color(0xFF1C0F08),
+    widgetArkaPlan = Color(0xFF26160B),
+    widgetKenar = Color(0xFF4A2C18),
+    widgetMetin = Color(0xFFFFF7ED),
+    widgetSoluk = Color(0xFFD6B8A0),
+    widgetVurgu = Color(0xFFEA580C),
+    widgetVurguYazi = Color(0xFFFFFFFF),
+)
+
+private val ALTIN_GECE_PALET = TemaPaleti(
+    koyu = true,
+    arkaPlan = Color(0xFF070D1C),
+    ustBar = Color(0xFF0B1428),
+    yuzey = Color(0xFF0A1222),
+    panel = Color(0xFF13203A),
+    birincil = Color(0xFFD4AF37),
+    birincilUzeri = Color(0xFF070D1C),
+    ikincilMetin = Color(0xFFE7D08A),
+    vurguMetin = Color(0xFFF0C75E),
+    solukMetin = Color(0xFFA8B0C0),
+    metin = Color(0xFFFDFBF3),
+    metinYumusak = Color(0xFFF3E9C9),
+    cizgi = Color(0xFF233252),
+    uyari = Color(0xFFFBBF24),
+    uyariArkaPlan = Color(0xFF33280F),
+    hata = Color(0xFFF87171),
+    hataArkaPlan = Color(0xFF2A1518),
+    haritaStilUri = HARITA_STIL_DARK,
+    haritaArkaPlan = Color(0xFF070D1C),
+    haritaHat = Color(0xFFE7C35B),
+    haritaHatHalo = Color(0xFFFDFBF3),
+    haritaDurak = Color(0xFFB8860B),
+    haritaDurakHalka = Color(0xFFFBBF24),
+    haritaHatDurak = Color(0xFFE7C35B),
+    haritaKume = Color(0xFF8A6A1F),
+    haritaKumeCizgi = Color(0xFFE7D08A),
+    haritaArac = Color(0xFFF59E0B),
+    haritaAracOk = Color(0xFF070D1C),
+    widgetArkaPlan = Color(0xFF0B1428),
+    widgetKenar = Color(0xFF233252),
+    widgetMetin = Color(0xFFFDFBF3),
+    widgetSoluk = Color(0xFFA8B0C0),
+    widgetVurgu = Color(0xFFB8860B),
+    widgetVurguYazi = Color(0xFF070D1C),
+)
+
+private val MONOKROM_PALET = TemaPaleti(
+    koyu = true,
+    arkaPlan = Color(0xFF0E0E0E),
+    ustBar = Color(0xFF161616),
+    yuzey = Color(0xFF131313),
+    panel = Color(0xFF222222),
+    birincil = Color(0xFFA3A3A3),
+    birincilUzeri = Color(0xFF0E0E0E),
+    ikincilMetin = Color(0xFFD4D4D4),
+    vurguMetin = Color(0xFFE5E5E5),
+    solukMetin = Color(0xFF9A9A9A),
+    metin = Color(0xFFFAFAFA),
+    metinYumusak = Color(0xFFE5E5E5),
+    cizgi = Color(0xFF2E2E2E),
+    uyari = Color(0xFFE5C07B),
+    uyariArkaPlan = Color(0xFF2E2818),
+    hata = Color(0xFFE88A8A),
+    hataArkaPlan = Color(0xFF2E1A1A),
+    haritaStilUri = HARITA_STIL_DARK,
+    haritaArkaPlan = Color(0xFF0E0E0E),
+    haritaHat = Color(0xFFD4D4D4),
+    haritaHatHalo = Color(0xFFFAFAFA),
+    haritaDurak = Color(0xFFA3A3A3),
+    haritaDurakHalka = Color(0xFFE5C07B),
+    haritaHatDurak = Color(0xFFD4D4D4),
+    haritaKume = Color(0xFF525252),
+    haritaKumeCizgi = Color(0xFFD4D4D4),
+    haritaArac = Color(0xFFE5C07B),
+    haritaAracOk = Color(0xFF0E0E0E),
+    widgetArkaPlan = Color(0xFF161616),
+    widgetKenar = Color(0xFF2E2E2E),
+    widgetMetin = Color(0xFFFAFAFA),
+    widgetSoluk = Color(0xFF9A9A9A),
+    widgetVurgu = Color(0xFF525252),
+    widgetVurguYazi = Color(0xFFFAFAFA),
+)
+
+private val TOPRAK_KAHVE_PALET = TemaPaleti(
+    koyu = false,
+    arkaPlan = Color(0xFFF7F1E8),
+    ustBar = Color(0xFFFFFBF5),
+    yuzey = Color(0xFFFFFDF9),
+    panel = Color(0xFFEFE2D2),
+    birincil = Color(0xFF7C4A21),
+    birincilUzeri = Color(0xFFFFFFFF),
+    ikincilMetin = Color(0xFF6B3F1D),
+    vurguMetin = Color(0xFF8B5A2B),
+    solukMetin = Color(0xFF5E4B3A),
+    metin = Color(0xFF2B1D12),
+    metinYumusak = Color(0xFF3D2A1A),
+    cizgi = Color(0xFFD8C3AC),
+    uyari = Color(0xFF9A5B00),
+    uyariArkaPlan = Color(0xFFFCEBD0),
+    hata = Color(0xFFB3261E),
+    hataArkaPlan = Color(0xFFFBE3E1),
+    haritaStilUri = HARITA_STIL_LIBERTY,
+    haritaArkaPlan = Color(0xFFE6D8C6),
+    haritaHat = Color(0xFF7C4A21),
+    haritaHatHalo = Color(0xFFFFFDF9),
+    haritaDurak = Color(0xFF7C4A21),
+    haritaDurakHalka = Color(0xFF9A5B00),
+    haritaHatDurak = Color(0xFF6B3F1D),
+    haritaKume = Color(0xFF5C3617),
+    haritaKumeCizgi = Color(0xFFD8BEA0),
+    haritaArac = Color(0xFFB45309),
+    haritaAracOk = Color(0xFFFFFFFF),
+    widgetArkaPlan = Color(0xFFFFFBF5),
+    widgetKenar = Color(0xFFD8C3AC),
+    widgetMetin = Color(0xFF2B1D12),
+    widgetSoluk = Color(0xFF5E4B3A),
+    widgetVurgu = Color(0xFF7C4A21),
+    widgetVurguYazi = Color(0xFFFFFFFF),
+)
+
+private val SEKER_PEMBE_PALET = TemaPaleti(
+    koyu = false,
+    arkaPlan = Color(0xFFFDF2F6),
+    ustBar = Color(0xFFFFF8FB),
+    yuzey = Color(0xFFFFFBFD),
+    panel = Color(0xFFFAE1EB),
+    birincil = Color(0xFFBE185D),
+    birincilUzeri = Color(0xFFFFFFFF),
+    ikincilMetin = Color(0xFF9D174D),
+    vurguMetin = Color(0xFFDB2777),
+    solukMetin = Color(0xFF7A5A67),
+    metin = Color(0xFF3B1422),
+    metinYumusak = Color(0xFF5A2438),
+    cizgi = Color(0xFFF3C9DA),
+    uyari = Color(0xFF9A5B00),
+    uyariArkaPlan = Color(0xFFFCEBD0),
+    hata = Color(0xFFB3261E),
+    hataArkaPlan = Color(0xFFFBE3E1),
+    haritaStilUri = HARITA_STIL_LIBERTY,
+    haritaArkaPlan = Color(0xFFF3DCE5),
+    haritaHat = Color(0xFFBE185D),
+    haritaHatHalo = Color(0xFFFFFBFD),
+    haritaDurak = Color(0xFFBE185D),
+    haritaDurakHalka = Color(0xFF9A5B00),
+    haritaHatDurak = Color(0xFF9D174D),
+    haritaKume = Color(0xFF9D174D),
+    haritaKumeCizgi = Color(0xFFF3C9DA),
+    haritaArac = Color(0xFFC2410C),
+    haritaAracOk = Color(0xFFFFFFFF),
+    widgetArkaPlan = Color(0xFFFFF8FB),
+    widgetKenar = Color(0xFFF3C9DA),
+    widgetMetin = Color(0xFF3B1422),
+    widgetSoluk = Color(0xFF7A5A67),
+    widgetVurgu = Color(0xFFBE185D),
+    widgetVurguYazi = Color(0xFFFFFFFF),
+)
+
+private val MERCAN_PALET = TemaPaleti(
+    koyu = false,
+    arkaPlan = Color(0xFFFFF8F1),
+    ustBar = Color(0xFFFFFCF7),
+    yuzey = Color(0xFFFFFDFB),
+    panel = Color(0xFFFFE6D9),
+    birincil = Color(0xFFB93C2E),
+    birincilUzeri = Color(0xFFFFFFFF),
+    ikincilMetin = Color(0xFF9C3A2E),
+    vurguMetin = Color(0xFFB93C2E),
+    solukMetin = Color(0xFF6B4A3E),
+    metin = Color(0xFF2E1A14),
+    metinYumusak = Color(0xFF44261E),
+    cizgi = Color(0xFFF2CDBE),
+    uyari = Color(0xFF9A5B00),
+    uyariArkaPlan = Color(0xFFFCEBD0),
+    hata = Color(0xFFB3261E),
+    hataArkaPlan = Color(0xFFFBE3E1),
+    haritaStilUri = HARITA_STIL_LIBERTY,
+    haritaArkaPlan = Color(0xFFF2DDD2),
+    haritaHat = Color(0xFFB93C2E),
+    haritaHatHalo = Color(0xFFFFFDFB),
+    haritaDurak = Color(0xFFB93C2E),
+    haritaDurakHalka = Color(0xFF9A5B00),
+    haritaHatDurak = Color(0xFF9C3A2E),
+    haritaKume = Color(0xFF8E2F24),
+    haritaKumeCizgi = Color(0xFFF2CDBE),
+    haritaArac = Color(0xFFB45309),
+    haritaAracOk = Color(0xFFFFFFFF),
+    widgetArkaPlan = Color(0xFFFFFCF7),
+    widgetKenar = Color(0xFFF2CDBE),
+    widgetMetin = Color(0xFF2E1A14),
+    widgetSoluk = Color(0xFF6B4A3E),
+    widgetVurgu = Color(0xFFB93C2E),
+    widgetVurguYazi = Color(0xFFFFFFFF),
+)
+
 enum class DurakTemasi(val anahtar: String) {
     LACIVERT_GECE("lacivert_gece"),
     SAF_GECE("saf_gece"),
     ACIK_MAVI("acik_mavi"),
     TURKUAZ("turkuaz"),
     MOR_AKSAM("mor_aksam"),
-    ORMAN_YESILI("orman_yesili");
+    ORMAN_YESILI("orman_yesili"),
+    GUN_BATIMI("gun_batimi"),
+    ALTIN_GECE("altin_gece"),
+    MONOKROM("monokrom"),
+    TOPRAK_KAHVE("toprak_kahve"),
+    SEKER_PEMBE("seker_pembe"),
+    MERCAN("mercan");
 
     val palet: TemaPaleti
         get() = when (this) {
@@ -353,6 +582,12 @@ enum class DurakTemasi(val anahtar: String) {
             TURKUAZ -> TURKUAZ_PALET
             MOR_AKSAM -> MOR_AKSAM_PALET
             ORMAN_YESILI -> ORMAN_YESILI_PALET
+            GUN_BATIMI -> GUN_BATIMI_PALET
+            ALTIN_GECE -> ALTIN_GECE_PALET
+            MONOKROM -> MONOKROM_PALET
+            TOPRAK_KAHVE -> TOPRAK_KAHVE_PALET
+            SEKER_PEMBE -> SEKER_PEMBE_PALET
+            MERCAN -> MERCAN_PALET
         }
 
     companion object {
@@ -438,6 +673,12 @@ internal fun temaAdRes(tema: DurakTemasi): Int = when (tema) {
     DurakTemasi.TURKUAZ -> R.string.tema_turkuaz
     DurakTemasi.MOR_AKSAM -> R.string.tema_mor_aksam
     DurakTemasi.ORMAN_YESILI -> R.string.tema_orman_yesili
+    DurakTemasi.GUN_BATIMI -> R.string.tema_gun_batimi
+    DurakTemasi.ALTIN_GECE -> R.string.tema_altin_gece
+    DurakTemasi.MONOKROM -> R.string.tema_monokrom
+    DurakTemasi.TOPRAK_KAHVE -> R.string.tema_toprak_kahve
+    DurakTemasi.SEKER_PEMBE -> R.string.tema_seker_pembe
+    DurakTemasi.MERCAN -> R.string.tema_mercan
 }
 
 /** Ayarların kalıcı deposu: SharedPreferences("durak46_ayarlar"). */
@@ -447,6 +688,7 @@ internal object AyarlarDeposu {
     private const val ANAHTAR_DIL = "dil"
     private const val ANAHTAR_OFFLINE_OTO = "offline_oto"
     private const val ANAHTAR_HAVA_OTO = "hava_oto"
+    private const val ANAHTAR_SESLI_ALARM = "sesli_alarm"
 
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -481,6 +723,14 @@ internal object AyarlarDeposu {
 
     fun havaOtoKaydet(context: Context, acik: Boolean) {
         runCatching { prefs(context).edit().putBoolean(ANAHTAR_HAVA_OTO, acik).apply() }
+    }
+
+    /** "Yaklaşınca bildir" alarmında sesli okuma; varsayılan kapalı (kullanıcı kontrolünde). */
+    fun sesliAlarm(context: Context): Boolean =
+        runCatching { prefs(context).getBoolean(ANAHTAR_SESLI_ALARM, false) }.getOrDefault(false)
+
+    fun sesliAlarmKaydet(context: Context, acik: Boolean) {
+        runCatching { prefs(context).edit().putBoolean(ANAHTAR_SESLI_ALARM, acik).apply() }
     }
 }
 

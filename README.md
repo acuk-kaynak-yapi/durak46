@@ -76,6 +76,11 @@ bash build.sh testDebugUnitTest
 - Canlı veriler proxy API'nin erişilebilirliğine bağlıdır; kesinti durumunda son kayıtlı veri "bayat veri" etiketiyle gösterilir.
 - Hesap, bakiye, kart yükleme ve NFC özellikleri kalıcı olarak kapsam dışıdır.
 
+## Takım
+
+- **Hüseyin** — Proje sahibi ve geliştirici
+- **OpenCode** — Yapay zekâ destekli geliştirme ekibi (ana ajan ve alt ajanlar)
+
 ## Lisans
 
 Bu depodaki uygulama kaynak kodu **MIT Lisansı** altında yayınlanmıştır; ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.

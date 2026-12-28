@@ -41,8 +41,8 @@ android {
         applicationId = "com.huseyin.durak46"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 6
+        versionName = "1.3.0"
         ndk {
             // Yalnız arm64-v8a (Redmi Note 13); x86/x86_64 emülatör ABI'leri pakete alınmaz.
             abiFilters += listOf("arm64-v8a")
@@ -54,6 +54,7 @@ android {
             signingConfig = signingConfigs.getByName("debugLocal")
         }
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             if (releaseImzaDosyasi.isFile) {

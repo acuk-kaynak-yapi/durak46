@@ -1,6 +1,7 @@
 package com.huseyin.durak46
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,18 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         val dil = AyarlarDeposu.dil(newBase)
         super.attachBaseContext(DurakDilYardimcisi.yerellestirilmisContext(newBase, dil))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Bildirime dokunup uygulamaya dönünce sesli alarmı/TTS'i durdur.
+        DurakSesliAlarm.durdur()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        DurakSesliAlarm.durdur()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

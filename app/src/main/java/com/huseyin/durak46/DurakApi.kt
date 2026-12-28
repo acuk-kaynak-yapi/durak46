@@ -2,6 +2,7 @@ package com.huseyin.durak46
 
 import android.content.Context
 import android.os.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -218,6 +219,8 @@ data class Vehicle(
     val previousStopName: String = "",
     val speed: Double = 0.0,
     val timeToNearestStop: Int = 0,
+    /** Aracın çekildiği hat kodu; yanıt gövdesinde yoksa çağıran hat bağlamından doldurur. */
+    val lineCode: String = "",
 )
 
 @Serializable
@@ -439,6 +442,16 @@ data class YolWrapper(
     val meta: ApiMeta = ApiMeta(),
 )
 
+/** journeys sonucu: alternatifler + API'nin data.error alanı (varsa). */
+data class YolSonucu(
+    val alternatifler: List<YolAlternatifi> = emptyList(),
+    val hata: YolHatasi? = null,
+) {
+    /** API hata mesajı; message boşsa detail'e düşer, o da boşsa boş dize. */
+    val hataMesaji: String
+        get() = hata?.message?.trim().orEmpty().ifEmpty { hata?.detail?.trim().orEmpty() }
+}
+
 /**
  * HTTP 2xx dışı yanıtlar için özel hata: HTTP kodu + sunucunun Retry-After değeri (saniye).
  */
@@ -521,8 +534,8 @@ class DurakApi(context: Context) {
         /** announcements: 5 dk bellek cache. */
         DUYURU(TTL_5_DAKIKA, diskSonVeri = false, canliZamanAsimi = false),
 
-        /** nearby: 60 sn bellek cache + son başarılı veri diskte (Liste açılış snapshot'ı). */
-        YAKIN(TTL_60_SN, diskSonVeri = true, canliZamanAsimi = false),
+        /** nearby: 15 sn bellek cache (canlı polling aralığıyla uyumlu) + son başarılı veri diskte. */
+        YAKIN(TTL_15_SN, diskSonVeri = true, canliZamanAsimi = false),
 
         /** in-bounds: 60 sn bellek cache (bbox URL'leri çok çeşitlenmesin diye disk yok). */
         SINIR_ICI(TTL_60_SN, diskSonVeri = false, canliZamanAsimi = false),
@@ -530,7 +543,10 @@ class DurakApi(context: Context) {
         /** stopDetail / lineVehicles: her tur ağa gider; son başarılı yanıt diskte fallback. */
         CANLI(0L, diskSonVeri = true, canliZamanAsimi = true),
 
-        /** journeys gibi sık olmayan, cache'lenmeyen istekler: her çağrı ağa gider. */
+        /** journeys: 2 dk bellek cache + son başarılı yanıt diskte (çevrimdışı yedek). */
+        YOLCULUK(TTL_2_DAKIKA, diskSonVeri = true, canliZamanAsimi = false),
+
+        /** healthz: yalnız Ayarlar'daki tek seferlik sağlık kontrolü; cache/disk yok. */
         AG(0L, diskSonVeri = false, canliZamanAsimi = false),
     }
 
@@ -789,16 +805,54 @@ class DurakApi(context: Context) {
         return ApiSonuc(noktalar, ham.meta)
     }
 
-    suspend fun journeys(fromStopId: Int, toStopId: Int): ApiSonuc<List<YolAlternatifi>> {
-        val url = BASE_URL.toHttpUrl().newBuilder()
+    private fun journeysUrl(fromStopId: Int, toStopId: Int): String =
+        BASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("v1/journeys")
             .addQueryParameter("from_stop_id", fromStopId.toString())
             .addQueryParameter("to_stop_id", toStopId.toString())
             .build()
             .toString()
-        val body = getJson(url, OnbellekPolitikasi.AG)
-        val ham = json.decodeFromString<YolWrapper>(body)
-        return ApiSonuc(ham.data.items, ham.meta)
+
+    /**
+     * API sağlık kontrolü: mevcut /healthz ucu (yeni uç uydurulmadı). Tek seferlik çağrı;
+     * polling yapılmaz. 2xx dışı/ağ hatası false döner.
+     */
+    suspend fun healthzDurumu(): Boolean = try {
+        getJson("$BASE_URL/healthz", OnbellekPolitikasi.AG)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** cacheDir/lastgood altındaki en yeni başarılı yanıt dosyasının yazım zamanı (ms). */
+    suspend fun sonBasariliVeriMs(): Long? = withContext(Dispatchers.IO) {
+        runCatching {
+            sonVeriKlasoru
+                .listFiles { f -> f.isFile && f.name.endsWith(".json") }
+                ?.maxOfOrNull { it.lastModified() }
+                ?.takeIf { it > 0L }
+        }.getOrNull()
+    }
+
+    suspend fun journeys(fromStopId: Int, toStopId: Int): ApiSonuc<YolSonucu> {
+        val url = journeysUrl(fromStopId, toStopId)
+        val body = getJson(url, OnbellekPolitikasi.YOLCULUK)
+        val ham = YOL_JSON.decodeFromString<YolWrapper>(body)
+        return ApiSonuc(YolSonucu(ham.data.items, ham.data.error), ham.meta)
+    }
+
+    /** Çevrimdışı yedek: son başarılı journeys yanıtı (yoksa null). */
+    suspend fun journeySnapshot(fromStopId: Int, toStopId: Int): ApiSonuc<YolSonucu>? {
+        val son = sonVeriOku(journeysUrl(fromStopId, toStopId)) ?: return null
+        return runCatching {
+            val ham = YOL_JSON.decodeFromString<YolWrapper>(son.govde)
+            ApiSonuc(
+                YolSonucu(ham.data.items, ham.data.error),
+                snapshotMeta(ham.meta, son.kaydedildiMs),
+            )
+        }.getOrNull()
     }
 
     suspend fun lineStops(lineId: Int, direction: Int): ApiSonuc<List<LineStop>> {
@@ -921,11 +975,19 @@ class DurakApi(context: Context) {
 
         private const val TTL_24_SAAT = 24L * 60L * 60L * 1000L
         private const val TTL_5_DAKIKA = 5L * 60L * 1000L
+        private const val TTL_2_DAKIKA = 2L * 60L * 1000L
         private const val TTL_60_SN = 60L * 1000L
+        private const val TTL_15_SN = 15L * 1000L
     }
 }
 
 private val SHAPE_JSON = Json { ignoreUnknownKeys = true }
+
+private val YOL_JSON = Json { ignoreUnknownKeys = true }
+
+/** journeys yanıtından data bloğunu çözer (data.error alanı dahil). */
+internal fun yolYanitiniCoz(govde: String): YolVerisi =
+    YOL_JSON.decodeFromString<YolWrapper>(govde).data
 
 /**
  * GeoJSON veya format'sız şekil yanıtından nokta listesini çıkarır.

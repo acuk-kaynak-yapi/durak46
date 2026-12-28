@@ -33,16 +33,7 @@ data class TarifeTahmini(
     val kalkisEpochMs: Long?,
     val gun: TarifeGunu,
     val modelSurumu: String? = null,
-) {
-    val gunEtiketi: String
-        get() = when (gun) {
-            TarifeGunu.HAFTA_ICI -> "Hafta içi"
-            TarifeGunu.CUMARTESI -> "Cumartesi"
-            TarifeGunu.PAZAR -> "Pazar"
-        }
-    val kaynakEtiketi: String
-        get() = modelSurumu?.let { "çevrimdışı model $it" } ?: "sefer saatleri (API)"
-}
+)
 
 data class OfflineModelBilgisi(
     val modelVersion: String = "",

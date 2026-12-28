@@ -79,6 +79,14 @@ object DurakBildirim {
             } else {
                 DurakDilYardimcisi.metin(context, R.string.bildirim_metin, durakAdi, kalanDk, dakika)
             }
+            val sesDurdurNiyeti = PendingIntent.getBroadcast(
+                context,
+                stopId.hashCode() + 7919,
+                Intent(context, DurakAlarmReceiver::class.java).apply {
+                    action = DurakAlarmReceiver.ACTION_SES_DURDUR
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
             val bildirim = NotificationCompat.Builder(context, KANAL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle(DurakDilYardimcisi.metin(context, R.string.bildirim_baslik))
@@ -88,6 +96,7 @@ object DurakBildirim {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
                 .setContentIntent(niyet)
+                .setDeleteIntent(sesDurdurNiyeti)
                 .build()
             NotificationManagerCompat.from(context).notify(stopId.hashCode(), bildirim)
             true

@@ -70,11 +70,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
@@ -152,6 +154,47 @@ internal data class HaritaHatBaglami(
     val direction: Int,
     val directionName: String,
 )
+
+/** Haritada gösterilen araç + ait olduğu hat bağlamı (araç kartında hat kodu için). */
+internal data class HaritaArac(
+    val hat: HaritaHatBaglami,
+    val arac: Vehicle,
+)
+
+/** Tek hattın son çekilen araç listesi; birleştirme girdisi. */
+internal data class HatAracGrubu(
+    val hat: HaritaHatBaglami,
+    val araclar: List<Vehicle>,
+)
+
+/** Anahtar: hat yönü + araç plakası/no. Aynı plaka farklı/işletme hatlarında karışmaz. */
+internal fun haritaAracAnahtari(hat: HaritaHatBaglami, arac: Vehicle): String =
+    "${ekHatAnahtari(hat)}|${hat.code.trim()}|${vehicleAnahtari(arac)}"
+
+internal fun haritaAracAnahtari(arac: HaritaArac): String =
+    haritaAracAnahtari(arac.hat, arac.arac)
+
+/**
+ * Ana hat + etkin ek hatların araç listelerini tek listede, hat sırasını koruyarak birleştirir.
+ * Birleştirmede anahtar hat yönü + araç anahtarıdır; böylece aynı plaka iki farklı hatta
+ * görünse bile ara değerleme/interpolasyon yanlış aracı eşlemez.
+ */
+internal fun haritaAraclariBirlestir(gruplar: List<HatAracGrubu>): List<HaritaArac> {
+    val gorulen = HashSet<String>()
+    val sonuc = ArrayList<HaritaArac>()
+    for (grup in gruplar) {
+        for (ham in grup.araclar) {
+            val arac = if (ham.lineCode.isBlank() && grup.hat.code.isNotBlank()) {
+                ham.copy(lineCode = grup.hat.code)
+            } else {
+                ham
+            }
+            val anahtar = haritaAracAnahtari(grup.hat, arac)
+            if (gorulen.add(anahtar)) sonuc.add(HaritaArac(grup.hat, arac))
+        }
+    }
+    return sonuc
+}
 
 /** Haritanın o anki görünümü; merkez + zoom rememberSaveable'a kaydedilir, bbox in-bounds içindir. */
 internal data class HaritaGorunum(
@@ -422,8 +465,9 @@ private fun hatDuraklariOzellikleri(duraklar: List<LineStop>?): List<Feature> =
         }
     }
 
-private fun aracOzellikleri(araclar: List<Vehicle>?): List<Feature> =
-    araclar.orEmpty().mapIndexedNotNull { idx, arac ->
+private fun aracOzellikleri(araclar: List<HaritaArac>?): List<Feature> =
+    araclar.orEmpty().mapIndexedNotNull { idx, haritaArac ->
+        val arac = haritaArac.arac
         val konum = arac.location ?: return@mapIndexedNotNull null
         val lat = konum.latitude
         val lng = konum.longitude
@@ -431,6 +475,13 @@ private fun aracOzellikleri(araclar: List<Vehicle>?): List<Feature> =
         Feature.fromGeometry(Point.fromLngLat(lng, lat)).apply {
             addNumberProperty("idx", idx)
             addNumberProperty("bearing", arac.directionAngle.toDouble())
+            // Özelliklerde araç anahtarı + hat kodu taşınır; tıklama güncel listeyle
+            // anahtar üzerinden eşleşir (çoklu hatta indeks kaymasına karşı).
+            addStringProperty("key", haritaAracAnahtari(haritaArac))
+            addStringProperty(
+                "line",
+                haritaArac.arac.lineCode.ifBlank { haritaArac.hat.code },
+            )
         }
     }
 
@@ -765,17 +816,20 @@ internal fun HaritaEkrani(
         mutableStateOf<String?>(null)
     }
 
-    var araclar by remember(baglam?.lineId, baglam?.direction) {
-        mutableStateOf<List<Vehicle>?>(null)
+    // Hat başına araç/hata/son güncelleme: anahtar = ekHatAnahtari(hat) ("lineId/direction").
+    var hatAraclari by remember(baglam?.lineId, baglam?.direction) {
+        mutableStateOf<Map<String, List<Vehicle>>>(emptyMap())
     }
-    var aracSonGuncellemeMs by remember(baglam?.lineId, baglam?.direction) {
-        mutableStateOf<Long?>(null)
+    var hatAracSonGuncelleme by remember(baglam?.lineId, baglam?.direction) {
+        mutableStateOf<Map<String, Long>>(emptyMap())
     }
-    var aracHata by remember(baglam?.lineId, baglam?.direction) { mutableStateOf<String?>(null) }
-    var seciliArac by remember(baglam?.lineId, baglam?.direction) { mutableStateOf<Vehicle?>(null) }
+    var hatAracHatalari by remember(baglam?.lineId, baglam?.direction) {
+        mutableStateOf<Map<String, String>>(emptyMap())
+    }
+    var seciliArac by remember(baglam?.lineId, baglam?.direction) { mutableStateOf<HaritaArac?>(null) }
     // Takip modu: seçili aracı her güncellemede kamerayla izler; kullanıcı haritayı sürüklerse kapanır.
     var takipAktif by remember(baglam?.lineId, baglam?.direction) { mutableStateOf(false) }
-    var oncekiAraclar by remember { mutableStateOf<List<Vehicle>?>(null) }
+    var oncekiAraclar by remember { mutableStateOf<List<HaritaArac>?>(null) }
     var ekSekiller by remember { mutableStateOf<Map<String, List<ShapePoint>>>(emptyMap()) }
     var ekHatLimitHatasi by remember { mutableStateOf(false) }
 
@@ -784,6 +838,31 @@ internal fun HaritaEkrani(
             hat.lineId != baglam?.lineId || hat.direction != baglam.direction
         }
         .take(MAKS_EK_HAT)
+
+    // Ana hat (varsa) + etkin ek hatlar: araçları çekilecek ve haritada gösterilecek hatlar.
+    // Hiçbiri yoksa istek atılmaz ve genel haritada araç gösterilmez (varsayılan korunur).
+    val izlenecekHatlar = remember(baglam, etkinEkHatlar) {
+        (listOfNotNull(baglam) + etkinEkHatlar).distinctBy { ekHatAnahtari(it) }
+    }
+    val izlenecekAnahtarlar = remember(izlenecekHatlar) {
+        izlenecekHatlar.map { ekHatAnahtari(it) }.toSet()
+    }
+    val araclar: List<HaritaArac>? = if (hatAraclari.isEmpty() && hatAracHatalari.isEmpty()) {
+        null
+    } else {
+        haritaAraclariBirlestir(
+            izlenecekHatlar.mapNotNull { hat ->
+                hatAraclari[ekHatAnahtari(hat)]?.let { HatAracGrubu(hat, it) }
+            },
+        )
+    }
+    val aracHata = izlenecekHatlar.firstNotNullOfOrNull { hat ->
+        hatAracHatalari[ekHatAnahtari(hat)]
+    }
+    val aracSonGuncellemeMs = izlenecekHatlar
+        .mapNotNull { hat -> hatAracSonGuncelleme[ekHatAnahtari(hat)] }
+        .maxOrNull()
+    val guncelAraclar by rememberUpdatedState(araclar)
 
     val guncelOnDurakSec by rememberUpdatedState(onDurakSec)
     val guncelOnDurakSecildi by rememberUpdatedState(onDurakSecildi)
@@ -941,15 +1020,16 @@ internal fun HaritaEkrani(
                     return null
                 }
 
-                if (baglam != null) {
-                    ilkOzellik(KATMAN_ARAC)?.let { ozellik ->
-                        val idx = ozellik.getNumberProperty("idx")?.toInt()
-                        val arac = idx?.let { araclar?.getOrNull(it) }
-                        if (arac != null) {
-                            seciliArac = arac
-                            takipAktif = true
-                            return true
-                        }
+                ilkOzellik(KATMAN_ARAC)?.let { ozellik ->
+                    val anahtar = ozellik.getStringProperty("key")
+                    val idx = ozellik.getNumberProperty("idx")?.toInt()
+                    val arac = anahtar?.let { k ->
+                        guncelAraclar?.firstOrNull { haritaAracAnahtari(it) == k }
+                    } ?: idx?.let { guncelAraclar?.getOrNull(it) }
+                    if (arac != null) {
+                        seciliArac = arac
+                        takipAktif = true
+                        return true
                     }
                 }
 
@@ -1064,7 +1144,8 @@ internal fun HaritaEkrani(
         val aktif = stil ?: return@LaunchedEffect
         aktif.geojsonGuncelle(KAYNAK_HAT, emptyList())
         aktif.geojsonGuncelle(KAYNAK_HAT_DURAK, emptyList())
-        aktif.geojsonGuncelle(KAYNAK_ARAC, emptyList())
+        // KAYNAK_ARAC'ı birleşik araç efekti yönetir; ek hatlar açıkken ana hat değişince
+        // ek hatların araçları bir kare bile kaybolmasın.
     }
     LaunchedEffect(baglam?.lineId, baglam?.direction) {
         val b = baglam ?: return@LaunchedEffect
@@ -1164,34 +1245,63 @@ internal fun HaritaEkrani(
         aktifStil.geojsonGuncelle(KAYNAK_HAT_DURAK, hatDuraklariOzellikleri(hatDuraklari))
     }
 
-    // Canlı araçlar: yalnızca hat bağlamı varken; STARTED'da 15 sn polling, 429'da pollBeklemeMs.
-    LaunchedEffect(baglam?.lineId, baglam?.direction, lifecycleOwner) {
-        val b = baglam ?: return@LaunchedEffect
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (currentCoroutineContext().isActive) {
-                var beklemeMs = POLL_ARALIGI_MS
-                try {
-                    val sonuc = api.lineVehicles(b.lineId, b.direction)
-                    araclar = sonuc.data
-                    aracSonGuncellemeMs = sonuc.meta.zamanMs()
-                    aracHata = null
-                    val eskiSecili = seciliArac
-                    if (eskiSecili != null) {
-                        seciliArac = sonuc.data.firstOrNull {
-                            vehicleAnahtari(it) == vehicleAnahtari(eskiSecili)
+    // Canlı araçlar: ana hat + etkin ek hatlar (en fazla 5 hat). Her hat için STARTED'da
+    // 15 sn polling; hatlar arası 800 ms kademeli başlangıç (istek patlaması olmasın).
+    // En kötü durum 5 hat × 4 istek/dk = 20 istek/dk; diğer ekran istekleriyle birlikte
+    // 90 istek/dk sınırının oldukça altında kalır. 429'da pollBeklemeMs uygulanır.
+    LaunchedEffect(izlenecekHatlar, lifecycleOwner) {
+        // Artık etkin olmayan hatların eski kayıtlarını temizle (hayalet araç/hata kalmasın).
+        hatAraclari = hatAraclari.filterKeys { it in izlenecekAnahtarlar }
+        hatAracSonGuncelleme = hatAracSonGuncelleme.filterKeys { it in izlenecekAnahtarlar }
+        hatAracHatalari = hatAracHatalari.filterKeys { it in izlenecekAnahtarlar }
+        if (izlenecekHatlar.isEmpty()) return@LaunchedEffect
+        coroutineScope {
+            izlenecekHatlar.forEachIndexed { index, hat ->
+                launch {
+                    if (index > 0) delay(index * 800L)
+                    val anahtar = ekHatAnahtari(hat)
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (currentCoroutineContext().isActive) {
+                            var beklemeMs = POLL_ARALIGI_MS
+                            try {
+                                val sonuc = api.lineVehicles(hat.lineId, hat.direction)
+                                hatAraclari = hatAraclari + (
+                                    anahtar to sonuc.data.map { arac ->
+                                        if (arac.lineCode.isBlank() && hat.code.isNotBlank()) {
+                                            arac.copy(lineCode = hat.code)
+                                        } else {
+                                            arac
+                                        }
+                                    }
+                                )
+                                hatAracSonGuncelleme = hatAracSonGuncelleme +
+                                    (anahtar to sonuc.meta.zamanMs())
+                                hatAracHatalari = hatAracHatalari - anahtar
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: DurakHttpException) {
+                                beklemeMs = pollBeklemeMs(e)
+                                hatAracHatalari = hatAracHatalari +
+                                    (anahtar to apiHataMetni(context, e))
+                            } catch (e: Exception) {
+                                hatAracHatalari = hatAracHatalari +
+                                    (anahtar to apiHataMetni(context, e))
+                            }
+                            delay(beklemeMs)
                         }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: DurakHttpException) {
-                    beklemeMs = pollBeklemeMs(e)
-                    aracHata = apiHataMetni(context, e)
-                } catch (e: Exception) {
-                    aracHata = apiHataMetni(context, e)
                 }
-                delay(beklemeMs)
             }
         }
+    }
+
+    // Seçili araç her turda tazelenir; hattı kapatılınca listede bulunmazsa seçim kapanır.
+    LaunchedEffect(araclar) {
+        val secili = seciliArac ?: return@LaunchedEffect
+        val guncel = araclar?.firstOrNull {
+            haritaAracAnahtari(it) == haritaAracAnahtari(secili)
+        }
+        seciliArac = guncel
     }
 
     LaunchedEffect(stil, araclar) {
@@ -1204,13 +1314,18 @@ internal fun HaritaEkrani(
             return@LaunchedEffect
         }
         // 15 sn polling adımı: marker teleport yerine ~1.6 sn kayarak ilerler.
+        // Eşleşme anahtarı hat yönü + araç anahtarıdır; çoklu hatta plaka çakışması
+        // yanlış aracın konumunu sıçratmaz.
         val adimSayisi = 10
         for (adim in 1..adimSayisi) {
             if (!currentCoroutineContext().isActive) return@LaunchedEffect
             val oran = adim.toDouble() / adimSayisi
             val araDegerler = hedefler.map { yeni ->
-                oncekiler.firstOrNull { vehicleAnahtari(it) == vehicleAnahtari(yeni) }
-                    ?.let { araciAraDegerle(it, yeni, oran) } ?: yeni
+                oncekiler.firstOrNull {
+                    haritaAracAnahtari(it) == haritaAracAnahtari(yeni)
+                }?.let { eski ->
+                    yeni.copy(arac = araciAraDegerle(eski.arac, yeni.arac, oran))
+                } ?: yeni
             }
             aktifStil.geojsonGuncelle(KAYNAK_ARAC, aracOzellikleri(araDegerler))
             if (adim < adimSayisi) delay(180)
@@ -1221,7 +1336,7 @@ internal fun HaritaEkrani(
     LaunchedEffect(seciliArac, takipAktif, mapLibreMap) {
         if (!takipAktif) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
-        val konumArac = seciliArac?.location ?: return@LaunchedEffect
+        val konumArac = seciliArac?.arac?.location ?: return@LaunchedEffect
         if (!gecerliKonum(konumArac.latitude, konumArac.longitude)) return@LaunchedEffect
         runCatching {
             map.animateCamera(
@@ -1269,7 +1384,7 @@ internal fun HaritaEkrani(
 
     val secilenArac = seciliArac
     // Kart kapanırken çıkış animasyonu boyunca içeriği korumak için son seçili araç hatırlanır.
-    var sonSecilenArac by remember { mutableStateOf<Vehicle?>(null) }
+    var sonSecilenArac by remember { mutableStateOf<HaritaArac?>(null) }
     SideEffect { if (secilenArac != null) sonSecilenArac = secilenArac }
     val konumHedefi = konum
 
@@ -1356,8 +1471,8 @@ internal fun HaritaEkrani(
             if (baglam != null) {
                 HaritaBaglamKarti(
                     baglam = baglam,
-                    aracSayisi = araclar?.size,
-                    sonGuncellemeMs = aracSonGuncellemeMs,
+                    aracSayisi = hatAraclari[ekHatAnahtari(baglam)]?.size,
+                    sonGuncellemeMs = hatAracSonGuncelleme[ekHatAnahtari(baglam)],
                     onKapat = onHatBaglamiKapat,
                 )
             }
@@ -1375,18 +1490,18 @@ internal fun HaritaEkrani(
                         hata = true,
                     )
                 }
-                val aracListesi = araclar
-                if (aracListesi != null && aracHata != null) {
-                    HaritaDurumKarti(
-                        stringResource(R.string.bayat_araclar, aracHata.orEmpty()),
-                        uyari = true,
-                    )
-                } else if (aracListesi == null && aracHata != null) {
-                    HaritaDurumKarti(
-                        stringResource(R.string.araclar_alinamadi_15, aracHata.orEmpty()),
-                        hata = true,
-                    )
-                }
+            }
+            val aracListesi = araclar
+            if (aracListesi != null && aracHata != null) {
+                HaritaDurumKarti(
+                    stringResource(R.string.bayat_araclar, aracHata.orEmpty()),
+                    uyari = true,
+                )
+            } else if (aracListesi == null && aracHata != null) {
+                HaritaDurumKarti(
+                    stringResource(R.string.araclar_alinamadi_15, aracHata.orEmpty()),
+                    hata = true,
+                )
             }
             val durakListesi = inBounds
             when {
@@ -1485,7 +1600,7 @@ internal fun HaritaEkrani(
         // Seçili otobüs alt bilgi kartı (plaka/busNo, hız, sonraki+önceki durak, süre).
         // Görünüp kaybolurken 250 ms fade + hafif dikey slide; sürekli animasyon yok.
         AnimatedVisibility(
-            visible = baglam != null && secilenArac != null,
+            visible = secilenArac != null,
             enter = fadeIn(tween(durationMillis = 250)) +
                 slideInVertically(tween(durationMillis = 250)) { yukseklik -> yukseklik / 4 },
             exit = fadeOut(tween(durationMillis = 200)) +
@@ -1496,7 +1611,7 @@ internal fun HaritaEkrani(
                 .padding(start = 12.dp, end = 12.dp, bottom = 40.dp),
         ) {
             val gosterilenArac = secilenArac ?: sonSecilenArac
-            if (baglam != null && gosterilenArac != null) {
+            if (gosterilenArac != null) {
                 AracBilgiKarti(
                     arac = gosterilenArac,
                     takipAktif = takipAktif,
@@ -1622,12 +1737,13 @@ private fun HaritaDurumKarti(
 
 @Composable
 private fun AracBilgiKarti(
-    arac: Vehicle,
+    arac: HaritaArac,
     takipAktif: Boolean,
     onTakipToggle: () -> Unit,
     onKapat: () -> Unit,
 ) {
-    val baslik = arac.plate.ifBlank { arac.busNo }.ifBlank { stringResource(R.string.arac) }
+    val aracVerisi = arac.arac
+    val baslik = aracVerisi.plate.ifBlank { aracVerisi.busNo }.ifBlank { stringResource(R.string.arac) }
     // Takip çipi renk geçişi kısa tween (220 ms); konum/ölçek animasyonu yok.
     val takipZemin by animateColorAsState(
         targetValue = if (takipAktif) Palet.birincil else Palet.ustBar,
@@ -1659,8 +1775,26 @@ private fun AracBilgiKarti(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                Surface(
+                    color = Palet.panel,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.padding(end = 6.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.arac_hat_kodu,
+                            arac.arac.lineCode.ifBlank {
+                                arac.hat.code.ifBlank { stringResource(R.string.hat) }
+                            },
+                        ),
+                        color = AcikMavi,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.arac_hiz, arac.speed),
+                    text = stringResource(R.string.arac_hiz, aracVerisi.speed),
                     color = AcikMavi,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -1674,9 +1808,9 @@ private fun AracBilgiKarti(
                     )
                 }
             }
-            if (arac.busNo.isNotBlank() && arac.busNo != baslik) {
+            if (aracVerisi.busNo.isNotBlank() && aracVerisi.busNo != baslik) {
                 Text(
-                    text = stringResource(R.string.arac_no, arac.busNo),
+                    text = stringResource(R.string.arac_no, aracVerisi.busNo),
                     color = SolukMetin,
                     fontSize = 11.sp,
                 )
@@ -1685,8 +1819,8 @@ private fun AracBilgiKarti(
             Text(
                 text = stringResource(
                     R.string.harita_onceki_sonraki,
-                    arac.nextStopName.ifBlank { "—" },
-                    arac.previousStopName.ifBlank { "—" },
+                    aracVerisi.nextStopName.ifBlank { "—" },
+                    aracVerisi.previousStopName.ifBlank { "—" },
                 ),
                 color = Palet.metinYumusak,
                 fontSize = 12.sp,
@@ -1707,12 +1841,12 @@ private fun AracBilgiKarti(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
-            if (arac.timeToNearestStop > 0) {
+            if (aracVerisi.timeToNearestStop > 0) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = stringResource(
                         R.string.hedefe_kalan_tilde,
-                        sureMetni(arac.timeToNearestStop, LocalDurakDil.current),
+                        sureMetni(aracVerisi.timeToNearestStop, LocalDurakDil.current),
                     ),
                     color = UyariSari,
                     fontSize = 12.sp,
@@ -1725,7 +1859,7 @@ private fun AracBilgiKarti(
 
 internal fun ekHatAnahtari(hat: HaritaHatBaglami): String = "${hat.lineId}/${hat.direction}"
 
-private fun vehicleAnahtari(arac: Vehicle): String {
+internal fun vehicleAnahtari(arac: Vehicle): String {
     val plaka = arac.plate.trim()
     if (plaka.isNotEmpty()) return "$plaka|${arac.busNo.trim()}"
     return listOf(
