@@ -1,0 +1,31 @@
+#!/bin/sh
+# Commit mesajına OpenCode co-author trailer'ını otomatik ekler.
+# Kullanım: prepare-commit-msg <mesaj-dosyası> [kaynak] [sha]
+# Merge commit'lerinde ve trailer zaten varsa dokunmaz.
+
+mesaj_dosyasi="$1"
+kaynak="$2"
+
+[ -n "$mesaj_dosyasi" ] || exit 0
+[ "$kaynak" = "merge" ] && exit 0
+
+# Mevcut mesajda co-author trailer'ı zaten varsa (büyük/küçük harf duyarsız) tekrar ekleme.
+grep -qiE '^[[:space:]]*Co-Authored-By:.*opencode-agent' "$mesaj_dosyasi" && exit 0
+
+tmp="${mesaj_dosyasi}.opencode.$$"
+trap 'rm -f "$tmp"' EXIT
+
+awk '
+{ satirlar[NR] = $0 }
+END {
+    son = NR
+    while (son > 0 && satirlar[son] ~ /^[[:space:]]*$/) son--
+    for (i = 1; i <= son; i++) print satirlar[i]
+    if (son > 0) print ""
+    print "Co-Authored-By: opencode-agent[bot] <219766164+opencode-agent[bot]@users.noreply.github.com>"
+}
+' "$mesaj_dosyasi" > "$tmp" || exit 0
+
+mv "$tmp" "$mesaj_dosyasi" || exit 0
+trap - EXIT
+exit 0
