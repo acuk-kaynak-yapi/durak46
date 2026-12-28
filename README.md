@@ -78,12 +78,12 @@ bash build.sh testDebugUnitTest
 
 ## Katkıda Bulunanlar
 
-- <a href="https://github.com/acuk-kaynak-yapi"><img src="https://github.com/acuk-kaynak-yapi.png?size=48" width="24" alt="Hüseyin"></a> **Hüseyin** ([acuk-kaynak-yapi](https://github.com/acuk-kaynak-yapi)) — Proje sahibi ve geliştirici
+- <a href="https://github.com/acuk-kaynak-yapi"><img src="https://github.com/acuk-kaynak-yapi.png?size=48" width="24" alt="acuk-kaynak-yapi"></a> **acuk-kaynak-yapi** — Proje sahibi ve geliştirici
 - <a href="https://github.com/anomalyco"><img src="https://github.com/anomalyco.png?size=48" width="24" alt="OpenCode (Anomaly)"></a> **OpenCode (Anomaly)** ([anomalyco](https://github.com/anomalyco)) — Yapay zekâ destekli geliştirme yardımcısı: ana ajan ve alt ajanlar (`opencode-agent[bot]`)
 
 ## Takım
 
-- **Hüseyin** — Proje sahibi ve geliştirici
+- **acuk-kaynak-yapi** — Proje sahibi ve geliştirici
 - **OpenCode** — Yapay zekâ destekli geliştirme ekibi (ana ajan ve alt ajanlar)
 
 ## Lisans
