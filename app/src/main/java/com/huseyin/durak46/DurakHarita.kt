@@ -465,6 +465,27 @@ private fun hatDuraklariOzellikleri(duraklar: List<LineStop>?): List<Feature> =
         }
     }
 
+/**
+ * Araçları ait oldukları hattın şekli üzerine yerleştirir (shape-snap). Şekli olmayan
+ * hatlarda/araçlarda ham konum korunur; ana hat dışındaki ek hatlarda durak listesi
+ * olmadığından kelepçeleme yalnız ana hatta uygulanır.
+ */
+private fun araclariSekleYerlestir(
+    araclar: List<HaritaArac>,
+    sekiller: Map<String, List<ShapePoint>>,
+    duraklar: Map<String, List<LineStop>>,
+): List<HaritaArac> = araclar.map { haritaArac ->
+    val anahtar = ekHatAnahtari(haritaArac.hat)
+    val sekil = sekiller[anahtar] ?: return@map haritaArac
+    haritaArac.copy(
+        arac = araciSekleYerlestir(
+            arac = haritaArac.arac,
+            sekil = sekil,
+            duraklar = duraklar[anahtar].orEmpty(),
+        ),
+    )
+}
+
 private fun aracOzellikleri(araclar: List<HaritaArac>?): List<Feature> =
     araclar.orEmpty().mapIndexedNotNull { idx, haritaArac ->
         val arac = haritaArac.arac
@@ -863,6 +884,29 @@ internal fun HaritaEkrani(
         .mapNotNull { hat -> hatAracSonGuncelleme[ekHatAnahtari(hat)] }
         .maxOrNull()
     val guncelAraclar by rememberUpdatedState(araclar)
+
+    // Shape-snap girdileri: hat yönü anahtarı başına şekil ve (ana hat için) durak listesi.
+    val aracSekilleri = remember(baglam, sekilNoktalari, ekSekiller) {
+        buildMap<String, List<ShapePoint>> {
+            val b = baglam
+            val noktalar = sekilNoktalari
+            if (b != null && !noktalar.isNullOrEmpty()) {
+                put(ekHatAnahtari(b), noktalar)
+            }
+            ekSekiller.forEach { (anahtar, sekil) ->
+                if (sekil.isNotEmpty()) put(anahtar, sekil)
+            }
+        }
+    }
+    val aracDuraklari = remember(baglam, hatDuraklari) {
+        val b = baglam
+        val duraklar = hatDuraklari
+        if (b != null && !duraklar.isNullOrEmpty()) {
+            mapOf(ekHatAnahtari(b) to duraklar)
+        } else {
+            emptyMap()
+        }
+    }
 
     val guncelOnDurakSec by rememberUpdatedState(onDurakSec)
     val guncelOnDurakSecildi by rememberUpdatedState(onDurakSecildi)
@@ -1304,13 +1348,16 @@ internal fun HaritaEkrani(
         seciliArac = guncel
     }
 
-    LaunchedEffect(stil, araclar) {
+    LaunchedEffect(stil, araclar, aracSekilleri, aracDuraklari) {
         val aktifStil = stil ?: return@LaunchedEffect
         val hedefler = araclar.orEmpty()
         val oncekiler = oncekiAraclar
         oncekiAraclar = hedefler
         if (oncekiler.isNullOrEmpty() || oncekiler.size != hedefler.size) {
-            aktifStil.geojsonGuncelle(KAYNAK_ARAC, aracOzellikleri(hedefler))
+            aktifStil.geojsonGuncelle(
+                KAYNAK_ARAC,
+                aracOzellikleri(araclariSekleYerlestir(hedefler, aracSekilleri, aracDuraklari)),
+            )
             return@LaunchedEffect
         }
         // 15 sn polling adımı: marker teleport yerine ~1.6 sn kayarak ilerler.
@@ -1321,23 +1368,48 @@ internal fun HaritaEkrani(
             if (!currentCoroutineContext().isActive) return@LaunchedEffect
             val oran = adim.toDouble() / adimSayisi
             val araDegerler = hedefler.map { yeni ->
-                oncekiler.firstOrNull {
+                val anahtar = ekHatAnahtari(yeni.hat)
+                val sekil = aracSekilleri[anahtar]
+                val durak = aracDuraklari[anahtar].orEmpty()
+                val eski = oncekiler.firstOrNull {
                     haritaAracAnahtari(it) == haritaAracAnahtari(yeni)
-                }?.let { eski ->
-                    yeni.copy(arac = araciAraDegerle(eski.arac, yeni.arac, oran))
-                } ?: yeni
+                }
+                if (eski != null) {
+                    yeni.copy(
+                        arac = araciSekildeAraDegerle(
+                            eski = eski.arac,
+                            yeni = yeni.arac,
+                            oran = oran,
+                            sekil = sekil,
+                            duraklar = durak,
+                        ),
+                    )
+                } else if (sekil != null) {
+                    yeni.copy(arac = araciSekleYerlestir(yeni.arac, sekil, durak))
+                } else {
+                    yeni
+                }
             }
-            aktifStil.geojsonGuncelle(KAYNAK_ARAC, aracOzellikleri(araDegerler))
+            aktifStil.geojsonGuncelle(
+                KAYNAK_ARAC,
+                aracOzellikleri(araDegerler),
+            )
             if (adim < adimSayisi) delay(180)
         }
     }
 
     // Takip modu: seçili araç güncellendikçe kamera yumuşakça araca kayar (zoom/bearing korunur).
-    LaunchedEffect(seciliArac, takipAktif, mapLibreMap) {
+    LaunchedEffect(seciliArac, takipAktif, mapLibreMap, aracSekilleri, aracDuraklari) {
         if (!takipAktif) return@LaunchedEffect
         val map = mapLibreMap ?: return@LaunchedEffect
-        val konumArac = seciliArac?.arac?.location ?: return@LaunchedEffect
-        if (!gecerliKonum(konumArac.latitude, konumArac.longitude)) return@LaunchedEffect
+        val secili = seciliArac ?: return@LaunchedEffect
+        val anahtar = ekHatAnahtari(secili.hat)
+        val konumArac = aracSekilleri[anahtar]?.let { sekil ->
+            araciSekleYerlestir(secili.arac, sekil, aracDuraklari[anahtar].orEmpty()).location
+        } ?: secili.arac.location
+        if (konumArac == null || !gecerliKonum(konumArac.latitude, konumArac.longitude)) {
+            return@LaunchedEffect
+        }
         runCatching {
             map.animateCamera(
                 CameraUpdateFactory.newLatLng(LatLng(konumArac.latitude, konumArac.longitude)),
@@ -1851,6 +1923,302 @@ private fun AracBilgiKarti(
                     color = UyariSari,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
+}
+
+// --- Yolculuk rota haritası (seçili alternatifin altında ~260dp) ---
+
+private const val YOL_KAYNAK_HAT = "durak46_yol_hat"
+private const val YOL_KAYNAK_YURUME = "durak46_yol_yurume"
+private const val YOL_KAYNAK_AKTARMA = "durak46_yol_aktarma"
+private const val YOL_KAYNAK_UC = "durak46_yol_uc"
+private const val YOL_KATMAN_HAT = "durak46_yol_hat_katman"
+private const val YOL_KATMAN_YURUME = "durak46_yol_yurume_katman"
+private const val YOL_KATMAN_AKTARMA = "durak46_yol_aktarma_katman"
+private const val YOL_KATMAN_UC = "durak46_yol_uc_katman"
+private const val YOL_IKON_AKTARMA = "durak46_yol_ikon_aktarma"
+
+internal data class YolHaritaGeometrisi(
+    val transitHatlar: List<List<LatLng>>,
+    val yurumeHatlar: List<List<LatLng>>,
+    val aktarmaNoktalari: List<LatLng>,
+    val ucNoktalari: List<LatLng>,
+    val tumNoktalar: List<LatLng>,
+)
+
+/**
+ * YolBacagi modelinde hat şekli/lineId alanı yok; transit bacaklar FS -> TS düz
+ * segment, yürüme bacakları (type 1000 / code "Y") kesikli çizgi olarak çizilir.
+ * Aktarma noktaları ardışık toplu taşıma bacaklarının birleştiği duraklardır.
+ */
+internal fun yolHaritaGeometrisi(alternatif: YolAlternatifi): YolHaritaGeometrisi {
+    val transit = ArrayList<List<LatLng>>()
+    val yurume = ArrayList<List<LatLng>>()
+    val aktarma = ArrayList<LatLng>()
+    val tum = ArrayList<LatLng>()
+    val topluBacaklar = ArrayList<YolBacagi>()
+    var ilkNokta: LatLng? = null
+    var sonNokta: LatLng? = null
+    for (bacak in alternatif.legs) {
+        val fs = bacak.fromStop
+        val ts = bacak.toStop
+        if (!gecerliKonum(fs.lat, fs.lng) || !gecerliKonum(ts.lat, ts.lng)) continue
+        val a = LatLng(fs.lat, fs.lng)
+        val b = LatLng(ts.lat, ts.lng)
+        if (ilkNokta == null) ilkNokta = a
+        sonNokta = b
+        tum.add(a)
+        tum.add(b)
+        if (yolBacagiYurumeMi(bacak)) {
+            yurume.add(listOf(a, b))
+        } else {
+            transit.add(listOf(a, b))
+            topluBacaklar.add(bacak)
+        }
+    }
+    topluBacaklar.forEachIndexed { index, bacak ->
+        if (index > 0) {
+            val nokta = LatLng(bacak.fromStop.lat, bacak.fromStop.lng)
+            if (gecerliKonum(nokta.latitude, nokta.longitude) &&
+                aktarma.none { kotlin.math.abs(it.latitude - nokta.latitude) < 1e-6 && kotlin.math.abs(it.longitude - nokta.longitude) < 1e-6 }
+            ) {
+                aktarma.add(nokta)
+            }
+        }
+        if (index < topluBacaklar.lastIndex) {
+            val nokta = LatLng(bacak.toStop.lat, bacak.toStop.lng)
+            if (gecerliKonum(nokta.latitude, nokta.longitude) &&
+                aktarma.none { kotlin.math.abs(it.latitude - nokta.latitude) < 1e-6 && kotlin.math.abs(it.longitude - nokta.longitude) < 1e-6 }
+            ) {
+                aktarma.add(nokta)
+            }
+        }
+    }
+    val uclar = listOfNotNull(ilkNokta, sonNokta).distinct()
+    return YolHaritaGeometrisi(
+        transitHatlar = transit,
+        yurumeHatlar = yurume,
+        aktarmaNoktalari = aktarma,
+        ucNoktalari = uclar,
+        tumNoktalar = tum.distinct(),
+    )
+}
+
+private fun cizgiOzellikleri(cizgiler: List<List<LatLng>>): List<Feature> =
+    cizgiler.mapNotNull { noktalar ->
+        val gecerli = noktalar
+            .filter { gecerliKonum(it.latitude, it.longitude) }
+            .map { Point.fromLngLat(it.longitude, it.latitude) }
+        if (gecerli.size < 2) null else Feature.fromGeometry(LineString.fromLngLats(gecerli))
+    }
+
+private fun noktaOzellikleri(noktalar: List<LatLng>): List<Feature> =
+    noktalar
+        .filter { gecerliKonum(it.latitude, it.longitude) }
+        .map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) }
+
+private fun yolHaritaKatmanlariniKur(style: Style, ikonlar: HaritaIkonlari, palet: TemaPaleti) {
+    style.addImage(YOL_IKON_AKTARMA, ikonlar.hatDurak)
+    style.addSource(GeoJsonSource(YOL_KAYNAK_HAT, bosOzellikler()))
+    style.addSource(GeoJsonSource(YOL_KAYNAK_YURUME, bosOzellikler()))
+    style.addSource(GeoJsonSource(YOL_KAYNAK_AKTARMA, bosOzellikler()))
+    style.addSource(GeoJsonSource(YOL_KAYNAK_UC, bosOzellikler()))
+
+    style.addLayer(
+        LineLayer(YOL_KATMAN_HAT, YOL_KAYNAK_HAT).withProperties(
+            PropertyFactory.lineColor(palet.haritaHat.argbInt()),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addLayer(
+        LineLayer(YOL_KATMAN_YURUME, YOL_KAYNAK_YURUME).withProperties(
+            PropertyFactory.lineColor(palet.solukMetin.argbInt()),
+            PropertyFactory.lineWidth(4f),
+            PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer(YOL_KATMAN_AKTARMA, YOL_KAYNAK_AKTARMA).withProperties(
+            PropertyFactory.iconImage(YOL_IKON_AKTARMA),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_CENTER),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        ),
+    )
+    style.addLayer(
+        CircleLayer(YOL_KATMAN_UC, YOL_KAYNAK_UC).withProperties(
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleColor(palet.haritaDurak.argbInt()),
+            PropertyFactory.circleStrokeWidth(2f),
+            PropertyFactory.circleStrokeColor(AndroidColor.WHITE),
+        ),
+    )
+}
+
+private fun kamerayiSigdir(map: MapLibreMap, noktalar: List<LatLng>) {
+    if (noktalar.isEmpty()) return
+    if (noktalar.size == 1) {
+        map.moveCamera(CameraUpdateFactory.newLatLngZoom(noktalar[0], 14.0))
+        return
+    }
+    val builder = LatLngBounds.Builder()
+    noktalar.forEach { builder.include(it) }
+    runCatching { map.moveCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 56)) }
+}
+
+@Composable
+internal fun YolHaritasi(
+    alternatif: YolAlternatifi,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val palet = Palet
+    val geometri = remember(alternatif) { yolHaritaGeometrisi(alternatif) }
+    val ilk = geometri.tumNoktalar.firstOrNull()
+    val ilkLat = ilk?.latitude ?: KonumSonucu.MERKEZ_LAT
+    val ilkLng = ilk?.longitude ?: KonumSonucu.MERKEZ_LNG
+
+    val ikonlar = remember(palet) { HaritaIkonlari(context, palet) }
+    val mapView = remember {
+        MapLibre.getInstance(context.applicationContext)
+        val secenekler = MapLibreMapOptions.createFromAttributes(context).apply {
+            camera(baslangicKamerasi(ilkLat, ilkLng, 13.0))
+            minZoomPreference(HARITA_MIN_ZOOM.toDouble())
+            maxZoomPreference(HARITA_MAX_ZOOM.toDouble())
+            compassEnabled(false)
+            logoEnabled(false)
+            attributionEnabled(false)
+            rotateGesturesEnabled(false)
+            tiltGesturesEnabled(false)
+        }
+        MapView(context, secenekler).apply {
+            onCreate(null)
+            setBackgroundColor(palet.haritaArkaPlan.argbInt())
+        }
+    }
+    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
+    var stil by remember { mutableStateOf<Style?>(null) }
+    var stilHata by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        var basladi = false
+        var devamEdiyor = false
+        fun durumaUygula() {
+            val durum = lifecycleOwner.lifecycle.currentState
+            val olmaliDevam = durum.isAtLeast(Lifecycle.State.RESUMED)
+            val olmaliBasla = durum.isAtLeast(Lifecycle.State.STARTED)
+            if (olmaliDevam && !devamEdiyor) {
+                if (!basladi) {
+                    mapView.onStart()
+                    basladi = true
+                }
+                mapView.onResume()
+                devamEdiyor = true
+            }
+            if (!olmaliDevam && devamEdiyor) {
+                mapView.onPause()
+                devamEdiyor = false
+            }
+            if (!olmaliBasla && basladi) {
+                mapView.onStop()
+                basladi = false
+            }
+        }
+        val gozlemci = LifecycleEventObserver { _, _ -> durumaUygula() }
+        lifecycleOwner.lifecycle.addObserver(gozlemci)
+        durumaUygula()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(gozlemci)
+            if (devamEdiyor) {
+                mapView.onPause()
+                devamEdiyor = false
+            }
+            if (basladi) {
+                mapView.onStop()
+                basladi = false
+            }
+            mapView.onDestroy()
+        }
+    }
+
+    DisposableEffect(mapView) {
+        var iptal = false
+        mapView.getMapAsync { map ->
+            if (iptal) return@getMapAsync
+            mapLibreMap = map
+            map.setMinZoomPreference(HARITA_MIN_ZOOM.toDouble())
+            map.setMaxZoomPreference(HARITA_MAX_ZOOM.toDouble())
+            map.uiSettings.apply {
+                setCompassEnabled(false)
+                setLogoEnabled(false)
+                setAttributionEnabled(false)
+                setRotateGesturesEnabled(false)
+                setTiltGesturesEnabled(false)
+            }
+        }
+        onDispose { iptal = true }
+    }
+
+    LaunchedEffect(mapLibreMap, palet) {
+        val map = mapLibreMap ?: return@LaunchedEffect
+        stil = null
+        stilHata = false
+        mapView.setBackgroundColor(palet.haritaArkaPlan.argbInt())
+        val yuklenen = withTimeoutOrNull(HARITA_STIL_ZAMAN_ASIMI_MS) {
+            suspendCancellableCoroutine<Style?> { cont ->
+                map.setStyle(Style.Builder().fromUri(palet.haritaStilUri)) { yeni ->
+                    if (cont.isActive) cont.resume(yeni)
+                }
+            }
+        }
+        if (yuklenen == null) {
+            stilHata = true
+            return@LaunchedEffect
+        }
+        val kurulum = runCatching { yolHaritaKatmanlariniKur(yuklenen, ikonlar, palet) }
+        if (kurulum.isSuccess) {
+            stil = yuklenen
+            stilHata = false
+        } else {
+            stilHata = true
+        }
+    }
+
+    LaunchedEffect(stil, alternatif) {
+        val style = stil ?: return@LaunchedEffect
+        val map = mapLibreMap ?: return@LaunchedEffect
+        val guncel = geometri
+        style.geojsonGuncelle(YOL_KAYNAK_HAT, cizgiOzellikleri(guncel.transitHatlar))
+        style.geojsonGuncelle(YOL_KAYNAK_YURUME, cizgiOzellikleri(guncel.yurumeHatlar))
+        style.geojsonGuncelle(YOL_KAYNAK_AKTARMA, noktaOzellikleri(guncel.aktarmaNoktalari))
+        style.geojsonGuncelle(YOL_KAYNAK_UC, noktaOzellikleri(guncel.ucNoktalari))
+        mapView.post { kamerayiSigdir(map, guncel.tumNoktalar) }
+    }
+
+    Box(modifier = modifier) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (stilHata) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(palet.haritaArkaPlan.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.harita_yuklenemedi),
+                    color = palet.solukMetin,
+                    fontSize = 12.sp,
                 )
             }
         }

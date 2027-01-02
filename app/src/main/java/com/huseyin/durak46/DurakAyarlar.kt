@@ -75,7 +75,19 @@ data class TemaPaleti(
     val widgetSoluk: Color,
     val widgetVurgu: Color,
     val widgetVurguYazi: Color,
+    /** Üst başlık gradyanı ve yazısı; verilmezse ustBar/birincil/metin'den türetilir. */
+    val heroBas: Color? = null,
+    val heroSon: Color? = null,
+    val heroMetin: Color? = null,
+    /** Durak simgesi ve hat rozetlerinde dönüşümlü renkler (beyaz yazıya uygun). */
+    val renkler: List<Color> = emptyList(),
 ) {
+    /** Aynı anahtar (hat kodu, durak kimliği) her zaman aynı rengi alır. */
+    fun rozetRengi(anahtar: String): Color =
+        if (renkler.isEmpty()) birincil else renkler[Math.floorMod(anahtar.trim().hashCode(), renkler.size)]
+
+    fun rozetYazisi(): Color = if (renkler.isEmpty()) birincilUzeri else Color.White
+
     val renkSemasi: ColorScheme
         get() = if (koyu) {
             darkColorScheme(
@@ -114,6 +126,53 @@ data class TemaPaleti(
 
 private const val HARITA_STIL_DARK = "https://tiles.openfreemap.org/styles/dark"
 private const val HARITA_STIL_LIBERTY = "https://tiles.openfreemap.org/styles/liberty"
+
+private val MARAS_RENKLI_PALET = TemaPaleti(
+    koyu = false,
+    arkaPlan = Color(0xFFF7F4EE),
+    ustBar = Color(0xFFFFFFFF),
+    yuzey = Color(0xFFFFFFFF),
+    panel = Color(0xFFE6F0F2),
+    birincil = Color(0xFF17678F),
+    birincilUzeri = Color(0xFFFFFFFF),
+    ikincilMetin = Color(0xFF15607F),
+    vurguMetin = Color(0xFF17678F),
+    solukMetin = Color(0xFF5B6670),
+    metin = Color(0xFF17252F),
+    metinYumusak = Color(0xFF2A3B47),
+    cizgi = Color(0xFFDDD6C8),
+    uyari = Color(0xFF9A5B00),
+    uyariArkaPlan = Color(0xFFFDEFD3),
+    hata = Color(0xFFB3382C),
+    hataArkaPlan = Color(0xFFFBE3DF),
+    haritaStilUri = HARITA_STIL_LIBERTY,
+    haritaArkaPlan = Color(0xFFE8E4DA),
+    haritaHat = Color(0xFF17678F),
+    haritaHatHalo = Color(0xFFFFFFFF),
+    haritaDurak = Color(0xFFC0482F),
+    haritaDurakHalka = Color(0xFFF2A93B),
+    haritaHatDurak = Color(0xFF1F7A63),
+    haritaKume = Color(0xFF1F7A63),
+    haritaKumeCizgi = Color(0xFFBFE3D7),
+    haritaArac = Color(0xFFD9820F),
+    haritaAracOk = Color(0xFFFFFFFF),
+    widgetArkaPlan = Color(0xFFFFFFFF),
+    widgetKenar = Color(0xFFDDD6C8),
+    widgetMetin = Color(0xFF17252F),
+    widgetSoluk = Color(0xFF5B6670),
+    widgetVurgu = Color(0xFF17678F),
+    widgetVurguYazi = Color(0xFFFFFFFF),
+    heroBas = Color(0xFF155A85),
+    heroSon = Color(0xFF1B7A80),
+    heroMetin = Color(0xFFFFFFFF),
+    renkler = listOf(
+        Color(0xFF17678F), // okyanus mavisi
+        Color(0xFFC0482F), // mercan
+        Color(0xFF1F7A63), // çam yeşili
+        Color(0xFF9A5B00), // bakır / safran
+        Color(0xFF7A4A82), // mürdüm
+    ),
+)
 
 private val LACIVERT_GECE_PALET = TemaPaleti(
     koyu = true,
@@ -185,7 +244,7 @@ private val SAF_GECE_PALET = TemaPaleti(
     widgetKenar = Color(0xFF27272A),
     widgetMetin = Color(0xFFF8FAFC),
     widgetSoluk = Color(0xFFA1A1AA),
-    widgetVurgu = Color(0xFF3B82F6),
+    widgetVurgu = Color(0xFF2563EB),
     widgetVurguYazi = Color(0xFFFFFFFF),
 )
 
@@ -236,7 +295,7 @@ private val TURKUAZ_PALET = TemaPaleti(
     birincilUzeri = Color(0xFF042F2E),
     ikincilMetin = Color(0xFF99F6E4),
     vurguMetin = Color(0xFF5EEAD4),
-    solukMetin = Color(0xFF94A3B8),
+    solukMetin = Color(0xFFA9BCCB),
     metin = Color(0xFFF0FDFA),
     metinYumusak = Color(0xFFD1FAE5),
     cizgi = Color(0xFF115E59),
@@ -371,7 +430,7 @@ private val GUN_BATIMI_PALET = TemaPaleti(
     widgetKenar = Color(0xFF4A2C18),
     widgetMetin = Color(0xFFFFF7ED),
     widgetSoluk = Color(0xFFD6B8A0),
-    widgetVurgu = Color(0xFFEA580C),
+    widgetVurgu = Color(0xFFC2410C),
     widgetVurguYazi = Color(0xFFFFFFFF),
 )
 
@@ -561,6 +620,7 @@ private val MERCAN_PALET = TemaPaleti(
 )
 
 enum class DurakTemasi(val anahtar: String) {
+    MARAS_RENKLI("maras_renkli"),
     LACIVERT_GECE("lacivert_gece"),
     SAF_GECE("saf_gece"),
     ACIK_MAVI("acik_mavi"),
@@ -576,6 +636,7 @@ enum class DurakTemasi(val anahtar: String) {
 
     val palet: TemaPaleti
         get() = when (this) {
+            MARAS_RENKLI -> MARAS_RENKLI_PALET
             LACIVERT_GECE -> LACIVERT_GECE_PALET
             SAF_GECE -> SAF_GECE_PALET
             ACIK_MAVI -> ACIK_MAVI_PALET
@@ -591,7 +652,7 @@ enum class DurakTemasi(val anahtar: String) {
         }
 
     companion object {
-        val varsayilan: DurakTemasi = LACIVERT_GECE
+        val varsayilan: DurakTemasi = MARAS_RENKLI
 
         fun fromString(ham: String?): DurakTemasi {
             val temiz = ham?.trim()?.lowercase(Locale.ROOT)
@@ -667,6 +728,7 @@ internal val DugmeYazi: Color
 
 /** Tema anahtarına göre string kaynağı (İngilizce adı values-en'den gelir). */
 internal fun temaAdRes(tema: DurakTemasi): Int = when (tema) {
+    DurakTemasi.MARAS_RENKLI -> R.string.tema_maras_renkli
     DurakTemasi.LACIVERT_GECE -> R.string.tema_lacivert_gece
     DurakTemasi.SAF_GECE -> R.string.tema_saf_gece
     DurakTemasi.ACIK_MAVI -> R.string.tema_acik_mavi
@@ -689,6 +751,7 @@ internal object AyarlarDeposu {
     private const val ANAHTAR_OFFLINE_OTO = "offline_oto"
     private const val ANAHTAR_HAVA_OTO = "hava_oto"
     private const val ANAHTAR_SESLI_ALARM = "sesli_alarm"
+    private const val ANAHTAR_YOLCU_TIPI = "yolcu_tipi"
 
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -731,6 +794,16 @@ internal object AyarlarDeposu {
 
     fun sesliAlarmKaydet(context: Context, acik: Boolean) {
         runCatching { prefs(context).edit().putBoolean(ANAHTAR_SESLI_ALARM, acik).apply() }
+    }
+
+    /** Yolculuk ücreti için kişi tipi; ana ekrandaki çiplerden seçilir, varsayılan Tam. */
+    fun yolcuTipi(context: Context): YolcuTipi =
+        runCatching {
+            YolcuTipi.fromString(prefs(context).getString(ANAHTAR_YOLCU_TIPI, null))
+        }.getOrDefault(YolcuTipi.TAM)
+
+    fun yolcuTipiKaydet(context: Context, tip: YolcuTipi) {
+        runCatching { prefs(context).edit().putString(ANAHTAR_YOLCU_TIPI, tip.anahtar).apply() }
     }
 }
 

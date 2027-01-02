@@ -4,9 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
-import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -20,12 +20,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
-/** Sesli alarm cümlesi kaç kez tekrarlanır (2 sn arayla). */
-internal const val SESLI_ALARM_TEKRAR_SAYISI = 3
-internal const val SESLI_ALARM_TEKRAR_ARALIGI_MS = 2_000L
-private const val TTS_BASLATMA_ZAMAN_ASIMI_MS = 4_000L
-private const val TTS_KONUSMA_ZAMAN_ASIMI_MS = 8_000L
-private const val SES_FALLBACK_BEKLEME_MS = 3_000L
+/** Sesli alarm cümlesi tek sefer okunur (döngü/tekrar yok). */
+internal const val SESLI_ALARM_TEKRAR_SAYISI = 1
+
+// goAsync bütçesi ~10 sn: init 4 sn + tek konuşma 4 sn = en fazla 8 sn.
+// TTS hiç kullanılamazsa init 4 sn + kısa bildirim sesi 2,5 sn = en fazla 6,5 sn.
+internal const val TTS_BASLATMA_ZAMAN_ASIMI_MS = 4_000L
+internal const val TTS_KONUSMA_ZAMAN_ASIMI_MS = 4_000L
+internal const val SES_FALLBACK_SURESI_MS = 2_500L
 
 /** TTS cümle şablonları (string kaynaklarındaki sesli_alarm_cumle_* ile aynı). */
 data class SesliAlarmSablonu(
@@ -66,9 +68,57 @@ internal fun sesliAlarmCumlesi(
     }
 }
 
+/** TTS dil/ses seçim sonucu (saf veri; JVM testlerinde doğrudan test edilir). */
+internal sealed interface TtsDilSecimi {
+    /** setLanguage ile kullanılacak locale. */
+    data class Dil(val locale: Locale) : TtsDilSecimi
+
+    /** setVoice ile kullanılacak sesin dil kodu (motor.voices içindeki ilk uygun ses). */
+    data class Ses(val dilKodu: String) : TtsDilSecimi
+
+    /** Ne dil ne ses bulunabildi: kısa, tek seferlik bildirim sesi fallback'i. */
+    data object Yok : TtsDilSecimi
+}
+
+private fun dilKodu(dil: String): String =
+    dil.trim().substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
+
+/** Dil fallback zinciri: istenen -> cihaz varsayılanı -> Locale.US (tekrarsız). */
+internal fun ttsAdayDilleri(istenen: Locale, varsayilan: Locale): List<Locale> =
+    listOf(istenen, varsayilan, Locale.US)
+        .filter { it.language.isNotBlank() }
+        .distinctBy { dilKodu(it.language) }
+
 /**
- * Alarm anında TTS ile cümleyi okur ve aynı anda alarm/bildirim sesini çalar.
- * Receiver içinde goAsync ile çağrılır; TTS geçici başlatılır, iş bitince kapatılır.
+ * Saf dil/ses seçimi:
+ * 1. İstenen dil destekliyse onu seç.
+ * 2. Değilse cihaz varsayılan dili destekliyse onu seç.
+ * 3. Değilse Locale.US destekliyse onu seç.
+ * 4. Hiçbiri destekli değilse motor.voices içinden istenen dilde olan (yoksa ilk) sesi seç.
+ * 5. Ses de yoksa [TtsDilSecimi.Yok].
+ */
+internal fun ttsDilSecimi(
+    istenen: Locale,
+    varsayilan: Locale,
+    destekliDiller: Collection<String>,
+    kullanilabilirSesler: Collection<String> = emptyList(),
+): TtsDilSecimi {
+    val destekli = destekliDiller.map(::dilKodu).filter { it.isNotEmpty() }.toSet()
+    val adaylar = ttsAdayDilleri(istenen, varsayilan)
+    adaylar.firstOrNull { dilKodu(it.language) in destekli }?.let { return TtsDilSecimi.Dil(it) }
+
+    val sesler = kullanilabilirSesler.map(::dilKodu).filter { it.isNotEmpty() }
+    val adayKodlari = adaylar.map { dilKodu(it.language) }
+    val uygunSes = adayKodlari.firstNotNullOfOrNull { kod -> sesler.firstOrNull { it == kod } }
+        ?: sesler.firstOrNull()
+    return if (uygunSes != null) TtsDilSecimi.Ses(uygunSes) else TtsDilSecimi.Yok
+}
+
+/**
+ * Alarm anında TTS ile cümleyi bir kez okur. Alarm ringtone döngüsü yoktur.
+ * TTS kullanılamazsa (motor yok, init timeout, dil/ses yok, speak hatası) kısa ve tek
+ * seferlik bir TYPE_NOTIFICATION sesi çalar. Receiver içinde goAsync ile çağrılır;
+ * TTS geçici başlatılır, iş bitince kapatılır ve [baslat] geri çağrısı her yolda çalışır.
  * Bildirime dokunulunca/iptal edilince MainActivity/deleteIntent [durdur] çağırır.
  */
 internal object DurakSesliAlarm {
@@ -95,69 +145,33 @@ internal object DurakSesliAlarm {
             var yerelTts: TextToSpeech? = null
             var yerelRingtone: Ringtone? = null
             try {
-                yerelRingtone = ringtoneCal(app)
-                synchronized(kilit) { ringtone = yerelRingtone }
-
                 val motor = withTimeoutOrNull(TTS_BASLATMA_ZAMAN_ASIMI_MS) { ttsHazirla(app) }
-                if (motor == null) {
-                    // TTS yok/başarısız: mevcut bildirim sesi + ringtone fallback çalsın.
-                    delay(SES_FALLBACK_BEKLEME_MS)
-                    return@launch
-                }
-                yerelTts = motor
-                val dilKodu = if (dil == Dil.EN) Locale.US else Locale.forLanguageTag("tr-TR")
-                val dilSonuc = runCatching { motor.setLanguage(dilKodu) }
-                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-                if (dilSonuc == TextToSpeech.LANG_MISSING_DATA ||
-                    dilSonuc == TextToSpeech.LANG_NOT_SUPPORTED
-                ) {
-                    runCatching { motor.shutdown() }
-                    yerelTts = null
-                    delay(SES_FALLBACK_BEKLEME_MS)
-                    return@launch
-                }
-                synchronized(kilit) {
-                    if (!aktif) return@launch
-                    tts = motor
-                }
-                motor.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = Unit
-
-                    override fun onDone(utteranceId: String?) {
-                        bekleyenKonusma?.let { if (it.isActive) it.complete(Unit) }
+                var ttsKonustu = false
+                if (motor != null) {
+                    yerelTts = motor
+                    synchronized(kilit) {
+                        if (aktif) tts = motor
                     }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) {
-                        bekleyenKonusma?.let { if (it.isActive) it.complete(Unit) }
+                    if (aktif) {
+                        ttsKonustu = ttsHazirlaVeKonus(motor, cumle, dil)
                     }
-
-                    override fun onError(utteranceId: String?, errorCode: Int) {
-                        bekleyenKonusma?.let { if (it.isActive) it.complete(Unit) }
-                    }
-                })
-
-                for (i in 0 until SESLI_ALARM_TEKRAR_SAYISI) {
-                    if (!aktif) break
-                    val bitti = CompletableDeferred<Unit>()
-                    bekleyenKonusma = bitti
-                    val kod = motor.speak(
-                        cumle,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        "durak46_sesli_$i",
-                    )
-                    if (kod != TextToSpeech.SUCCESS) break
-                    withTimeoutOrNull(TTS_KONUSMA_ZAMAN_ASIMI_MS) { bitti.await() }
-                    bekleyenKonusma = null
-                    if (i < SESLI_ALARM_TEKRAR_SAYISI - 1) {
-                        delay(SESLI_ALARM_TEKRAR_ARALIGI_MS)
+                }
+                if (!ttsKonustu && aktif) {
+                    // TTS hiç kullanılamadı: kısa, tek seferlik bildirim sesi (döngü yok).
+                    yerelRingtone = bildirimSesiCal(app)
+                    if (yerelRingtone != null) {
+                        synchronized(kilit) { if (aktif) ringtone = yerelRingtone }
+                        try {
+                            delay(SES_FALLBACK_SURESI_MS)
+                        } catch (_: CancellationException) {
+                            // durdur() çağırdı; ringtone aşağıdaki temizlikte durdurulur.
+                        }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                // Sesli alarm hatası bildirimi/alıcıyı çökertmez; bildirim sesi zaten çalınır.
+                // Sesli alarm hatası bildirimi/alıcıyı çökertmez.
             } finally {
                 bekleyenKonusma = null
                 runCatching { yerelTts?.stop() }
@@ -189,21 +203,101 @@ internal object DurakSesliAlarm {
         }
     }
 
-    private fun ringtoneCal(app: Context): Ringtone? = runCatching {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: return null
+    /** Kısa, tek seferlik bildirim sesi; loop yok, USAGE_ALARM kullanılmaz. */
+    private fun bildirimSesiCal(app: Context): Ringtone? = runCatching {
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return null
         val ses = RingtoneManager.getRingtone(app, uri) ?: return null
         ses.audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            ses.isLooping = true
-        }
         ses.play()
         ses
     }.getOrNull()
+
+    private suspend fun ttsHazirlaVeKonus(motor: TextToSpeech, cumle: String, dil: Dil): Boolean {
+        // Zil/sessiz moduna saygılı bildirim kanalı + konuşma içeriği.
+        runCatching {
+            motor.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build(),
+            )
+        }
+        val istenenDil = if (dil == Dil.EN) Locale.US else Locale.forLanguageTag("tr-TR")
+        val dilHazir = runCatching { ttsDiliniUygula(motor, istenenDil) }.getOrDefault(false)
+        if (!dilHazir) return false
+
+        val bitti = CompletableDeferred<Unit>()
+        bekleyenKonusma = bitti
+        motor.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                bitti.complete(Unit)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                bitti.complete(Unit)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                bitti.complete(Unit)
+            }
+        })
+        val kod = runCatching {
+            motor.speak(cumle, TextToSpeech.QUEUE_FLUSH, null, "durak46_sesli_alarm")
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (kod != TextToSpeech.SUCCESS) {
+            bekleyenKonusma = null
+            return false
+        }
+        // Tek konuşma: tekrar/2 sn bekleme döngüsü yok; bitince veya zaman aşımında dön.
+        withTimeoutOrNull(TTS_KONUSMA_ZAMAN_ASIMI_MS) { bitti.await() }
+        bekleyenKonusma = null
+        return true
+    }
+
+    private fun ttsDiliniUygula(motor: TextToSpeech, istenenDil: Locale): Boolean {
+        val destekliDiller = runCatching { motor.availableLanguages }
+            .getOrNull()?.mapNotNull { it?.language }.orEmpty()
+        val sesDilleri = runCatching { motor.voices }
+            .getOrNull()?.mapNotNull { it?.locale?.language }.orEmpty()
+        return when (val secim = ttsDilSecimi(istenenDil, Locale.getDefault(), destekliDiller, sesDilleri)) {
+            is TtsDilSecimi.Dil -> {
+                val sonuc = runCatching { motor.setLanguage(secim.locale) }
+                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (ttsDilBasarili(sonuc)) true else sesSec(motor, istenenDil)
+            }
+
+            is TtsDilSecimi.Ses -> sesSec(motor, istenenDil)
+            TtsDilSecimi.Yok -> false
+        }
+    }
+
+    private fun ttsDilBasarili(sonuc: Int): Boolean =
+        sonuc == TextToSpeech.LANG_AVAILABLE ||
+            sonuc == TextToSpeech.LANG_COUNTRY_AVAILABLE ||
+            sonuc == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
+
+    /** motor.voices içinden istenen dilde (varsa) yoksa ilk kullanılabilir sesi setVoice ile dener. */
+    private fun sesSec(motor: TextToSpeech, istenenDil: Locale): Boolean {
+        val sesler = runCatching { motor.voices }.getOrNull()?.filterNotNull().orEmpty()
+        if (sesler.isEmpty()) return false
+        val istekliDiller = ttsAdayDilleri(istenenDil, Locale.getDefault())
+            .map { dilKodu(it.language) }
+            .toSet()
+        val sirali = sesler.sortedBy { ses ->
+            if (dilKodu(ses.locale?.language.orEmpty()) in istekliDiller) 0 else 1
+        }
+        for (ses: Voice in sirali) {
+            val sonuc = runCatching { motor.setVoice(ses) }.getOrDefault(TextToSpeech.ERROR)
+            if (sonuc == TextToSpeech.SUCCESS) return true
+        }
+        return false
+    }
 
     private suspend fun ttsHazirla(app: Context): TextToSpeech? =
         suspendCancellableCoroutine { devam ->
@@ -216,6 +310,9 @@ internal object DurakSesliAlarm {
                     runCatching { m?.shutdown() }
                     if (devam.isActive) devam.resume(null)
                 }
+            }
+            devam.invokeOnCancellation {
+                runCatching { motor?.shutdown() }
             }
         }
 }

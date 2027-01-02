@@ -80,11 +80,13 @@ bash build.sh testDebugUnitTest
 
 - <a href="https://github.com/acuk-kaynak-yapi"><img src="https://github.com/acuk-kaynak-yapi.png?size=48" width="24" alt="acuk-kaynak-yapi"></a> **acuk-kaynak-yapi** — Proje sahibi ve geliştirici
 - <a href="https://github.com/anomalyco"><img src="https://github.com/anomalyco.png?size=48" width="24" alt="OpenCode (Anomaly)"></a> **OpenCode (Anomaly)** ([anomalyco](https://github.com/anomalyco)) — Yapay zekâ destekli geliştirme yardımcısı: ana ajan ve alt ajanlar (`opencode-agent[bot]`)
+- <a href="https://github.com/ekrembal315-lang"><img src="https://github.com/ekrembal315-lang.png?size=48" width="24" alt="ekrembal315-lang"></a> **ekrembal315-lang** ([ekrembal315-lang](https://github.com/ekrembal315-lang)) — Takım üyesi
 
 ## Takım
 
 - **acuk-kaynak-yapi** — Proje sahibi ve geliştirici
 - **OpenCode** — Yapay zekâ destekli geliştirme ekibi (ana ajan ve alt ajanlar)
+- **ekrembal315-lang** — Takım üyesi
 
 ## Lisans
 

@@ -8,7 +8,7 @@ import org.junit.Test
 class TemaTest {
     @Test
     fun herTemaGecerliPaletDondurur() {
-        assertEquals(12, DurakTemasi.entries.size)
+        assertEquals(13, DurakTemasi.entries.size)
         for (tema in DurakTemasi.entries) {
             val p = tema.palet
             assertTrue("${tema.anahtar} haritaStilUri bos", p.haritaStilUri.isNotBlank())
@@ -68,6 +68,19 @@ class TemaTest {
             assertTrue(
                 "${tema.anahtar} birincilUzeri/birincil kontrasti < 3.0",
                 kontrast(p.birincilUzeri, p.birincil) >= 3.0,
+            )
+        }
+    }
+
+    @Test
+    fun uyariSolukVeRozetKontrastiOkunabilir() {
+        for (tema in DurakTemasi.entries) {
+            val p = tema.palet
+            assertTrue("${tema.anahtar} uyari < 4.5", kontrast(p.uyari, p.uyariArkaPlan) >= 4.5)
+            assertTrue("${tema.anahtar} solukMetin/panel < 4.5", kontrast(p.solukMetin, p.panel) >= 4.5)
+            assertTrue(
+                "${tema.anahtar} widget rozeti < 4.5",
+                kontrast(p.widgetVurguYazi, p.widgetVurgu) >= 4.5,
             )
         }
     }

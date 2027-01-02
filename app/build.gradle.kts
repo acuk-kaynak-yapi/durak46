@@ -41,8 +41,8 @@ android {
         applicationId = "com.huseyin.durak46"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 11
+        versionName = "1.4.3"
         ndk {
             // Yalnız arm64-v8a (Redmi Note 13); x86/x86_64 emülatör ABI'leri pakete alınmaz.
             abiFilters += listOf("arm64-v8a")

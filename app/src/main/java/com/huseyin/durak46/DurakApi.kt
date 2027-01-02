@@ -28,8 +28,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.CertificatePinner
+import okhttp3.Callback
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -40,6 +40,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
@@ -442,14 +443,82 @@ data class YolWrapper(
     val meta: ApiMeta = ApiMeta(),
 )
 
+/**
+ * API hata zarfı: {code:0, message:"", detail:""} hata sayılmaz.
+ * Yalnızca code != 0 veya mesaj/detail doluysa gerçek hatadır.
+ */
+internal fun yolHatasiGecerliMi(hata: YolHatasi?): Boolean {
+    if (hata == null) return false
+    return hata.code != 0 || hata.message.isNotBlank() || hata.detail.isNotBlank()
+}
+
 /** journeys sonucu: alternatifler + API'nin data.error alanı (varsa). */
 data class YolSonucu(
     val alternatifler: List<YolAlternatifi> = emptyList(),
     val hata: YolHatasi? = null,
 ) {
+    /** Boş {code:0} zarfını yok sayan ortak hata kontrolü. */
+    val hataVar: Boolean
+        get() = yolHatasiGecerliMi(hata)
+
     /** API hata mesajı; message boşsa detail'e düşer, o da boşsa boş dize. */
     val hataMesaji: String
         get() = hata?.message?.trim().orEmpty().ifEmpty { hata?.detail?.trim().orEmpty() }
+}
+
+internal const val YOL_YURUME_ILK = 1500
+internal const val YOL_YURUME_YEDEK = 3000
+internal const val YOL_BEKLEME_DK = 20
+
+internal data class YolZamani(val day: Int, val hour: Int, val minute: Int)
+
+private val ISTANBUL_BOLGESI: ZoneId = ZoneId.of("Europe/Istanbul")
+
+/**
+ * Epoch ms → Europe/Istanbul gün/saat/dakika. Cihaz saat diliminden bağımsız.
+ * API sözleşmesi: day 0 Pazar, 1 Pazartesi … 6 Cumartesi.
+ */
+internal fun yolZamani(epochMs: Long, bolge: ZoneId = ISTANBUL_BOLGESI): YolZamani {
+    val dt = Instant.ofEpochMilli(epochMs).atZone(bolge)
+    return YolZamani(
+        day = dt.dayOfWeek.value % 7,
+        hour = dt.hour,
+        minute = dt.minute,
+    )
+}
+
+/** journeys URL'ini saf olarak kurar (tüm sorgu parametreleri dahil). */
+internal fun yolculukUrl(
+    baseUrl: String,
+    fromStopId: Int,
+    toStopId: Int,
+    walkingMeters: Int,
+    waitingMinutes: Int,
+    zaman: YolZamani,
+): String = baseUrl.toHttpUrl().newBuilder()
+    .addPathSegments("v1/journeys")
+    .addQueryParameter("from_stop_id", fromStopId.toString())
+    .addQueryParameter("to_stop_id", toStopId.toString())
+    .addQueryParameter("walking_meters", walkingMeters.toString())
+    .addQueryParameter("waiting_minutes", waitingMinutes.toString())
+    .addQueryParameter("day", zaman.day.toString())
+    .addQueryParameter("hour", zaman.hour.toString())
+    .addQueryParameter("minute", zaman.minute.toString())
+    .build()
+    .toString()
+
+/** Birincil 1500 m boş döndüyse (ve geçerli hata yoksa) 3000 m tekrarı yapılır. */
+internal fun yolRetryGerekliMi(sonuc: YolSonucu): Boolean =
+    !sonuc.hataVar && sonuc.alternatifler.isEmpty()
+
+/** Başlangıç/varış hat listelerindeki ilk ortak hat kodu (ham gösterim; yoksa null). */
+internal fun ortakHatKodu(baslangic: List<String>, varis: List<String>): String? {
+    val hedef = varis.map { hatKoduNormalle(it) }.filter { it.isNotEmpty() }.toSet()
+    if (hedef.isEmpty()) return null
+    return baslangic.firstOrNull {
+        val norm = hatKoduNormalle(it)
+        norm.isNotEmpty() && norm in hedef
+    }?.trim()
 }
 
 /**
@@ -479,9 +548,11 @@ class DurakApi(context: Context) {
     }
     private val httpIstemcisi = OkHttpClient.Builder()
         .dispatcher(dispatcher)
-        // TLS pinning: mithrixa.com ara sertifikası (Let's Encrypt YE2) SPKI SHA-256.
+        // TLS pinning: mithrixa.com ara sertifikası (Let's Encrypt YE1/YE2) SPKI SHA-256.
+        // 2027-01-01: sunucu ara sertifikası YE2 -> YE1 olarak döndü; YE1 pini eklendi (YE2 geriye dönük).
         .certificatePinner(
             CertificatePinner.Builder()
+                .add("mithrixa.com", "sha256/brzvtCELCIZUo4sD/qPX0ccRtPsd3DY6RfmxpOU9oB4=")
                 .add("mithrixa.com", "sha256/s/tdAOmUzd8syaTuqfgGvFcn6DzA5Cmb+Vby1ST+U3Y=")
                 .build()
         )
@@ -525,8 +596,11 @@ class DurakApi(context: Context) {
         val diskSonVeri: Boolean,
         val canliZamanAsimi: Boolean,
     ) {
-        /** lineStops / lineShape / timetables: 24 saat bellek cache. */
+        /** lineShape / timetables: 24 saat bellek cache. */
         STATIK(TTL_24_SAAT, diskSonVeri = false, canliZamanAsimi = false),
+
+        /** lineStops: 24 saat bellek cache + son başarılı yanıt diskte (çevrimdışı yerel rota için). */
+        HAT_DURAK(TTL_24_SAAT, diskSonVeri = true, canliZamanAsimi = false),
 
         /** search / journey-points: 5 dk bellek cache. */
         ARAMA(TTL_5_DAKIKA, diskSonVeri = false, canliZamanAsimi = false),
@@ -543,8 +617,11 @@ class DurakApi(context: Context) {
         /** stopDetail / lineVehicles: her tur ağa gider; son başarılı yanıt diskte fallback. */
         CANLI(0L, diskSonVeri = true, canliZamanAsimi = true),
 
-        /** journeys: 2 dk bellek cache + son başarılı yanıt diskte (çevrimdışı yedek). */
-        YOLCULUK(TTL_2_DAKIKA, diskSonVeri = true, canliZamanAsimi = false),
+        /** journeys: 2 dk bellek cache; disk yedeği yalnız geçerli çözüm sonrası elle yazılır. */
+        YOLCULUK(TTL_2_DAKIKA, diskSonVeri = false, canliZamanAsimi = false),
+
+        /** journeys taze poll / "Kaçırdım": bellek cache atlanır, disk yedeği elle yazılır. */
+        YOLCULUK_TAZE(0L, diskSonVeri = false, canliZamanAsimi = false),
 
         /** healthz: yalnız Ayarlar'daki tek seferlik sağlık kontrolü; cache/disk yok. */
         AG(0L, diskSonVeri = false, canliZamanAsimi = false),
@@ -805,11 +882,13 @@ class DurakApi(context: Context) {
         return ApiSonuc(noktalar, ham.meta)
     }
 
-    private fun journeysUrl(fromStopId: Int, toStopId: Int): String =
+    /** Çevrimdışı yedek anahtarı: zaman parametrelerinden bağımsız, durak + yürüme mesafesi. */
+    private fun yolculukSnapshotUrl(fromStopId: Int, toStopId: Int, walkingMeters: Int): String =
         BASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("v1/journeys")
             .addQueryParameter("from_stop_id", fromStopId.toString())
             .addQueryParameter("to_stop_id", toStopId.toString())
+            .addQueryParameter("walking_meters", walkingMeters.toString())
             .build()
             .toString()
 
@@ -836,41 +915,97 @@ class DurakApi(context: Context) {
         }.getOrNull()
     }
 
-    suspend fun journeys(fromStopId: Int, toStopId: Int): ApiSonuc<YolSonucu> {
-        val url = journeysUrl(fromStopId, toStopId)
-        val body = getJson(url, OnbellekPolitikasi.YOLCULUK)
-        val ham = YOL_JSON.decodeFromString<YolWrapper>(body)
-        return ApiSonuc(YolSonucu(ham.data.items, ham.data.error), ham.meta)
+    /**
+     * journeys çağrısı: from/to + walking_meters + waiting_minutes + Istanbul gün/saat/dakika.
+     * 502/HTML gibi çözülemeyen gövde IOException'a çevrilir (UI çökmeden yakalar).
+     */
+    suspend fun journeys(
+        fromStopId: Int,
+        toStopId: Int,
+        walkingMeters: Int = YOL_YURUME_ILK,
+        taze: Boolean = false,
+        simdiMs: Long = System.currentTimeMillis(),
+    ): ApiSonuc<YolSonucu> {
+        val url = yolculukUrl(
+            baseUrl = BASE_URL,
+            fromStopId = fromStopId,
+            toStopId = toStopId,
+            walkingMeters = walkingMeters,
+            waitingMinutes = YOL_BEKLEME_DK,
+            zaman = yolZamani(simdiMs),
+        )
+        val politika = if (taze) OnbellekPolitikasi.YOLCULUK_TAZE else OnbellekPolitikasi.YOLCULUK
+        val body = getJson(url, politika)
+        val ham = try {
+            YOL_JSON.decodeFromString<YolWrapper>(body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException("journeys yanıtı çözülemedi", e)
+        }
+        val sonuc = YolSonucu(ham.data.items, yolHatasiNormalize(ham.data.error))
+        if (!sonuc.hataVar) {
+            val anahtar = yolculukSnapshotUrl(fromStopId, toStopId, walkingMeters)
+            withContext(Dispatchers.IO) { sonVeriKaydet(anahtar, body) }
+        }
+        return ApiSonuc(sonuc, ham.meta)
+    }
+
+    /** Birincil 1500 m; yalnızca geçerli hata yok ve alternatif listesi boşsa 3000 m ile bir kez tekrar. */
+    suspend fun journeysRetry(
+        fromStopId: Int,
+        toStopId: Int,
+        taze: Boolean = false,
+    ): ApiSonuc<YolSonucu> {
+        val ilk = journeys(fromStopId, toStopId, YOL_YURUME_ILK, taze)
+        if (!yolRetryGerekliMi(ilk.data)) return ilk
+        return journeys(fromStopId, toStopId, YOL_YURUME_YEDEK, taze)
     }
 
     /** Çevrimdışı yedek: son başarılı journeys yanıtı (yoksa null). */
-    suspend fun journeySnapshot(fromStopId: Int, toStopId: Int): ApiSonuc<YolSonucu>? {
-        val son = sonVeriOku(journeysUrl(fromStopId, toStopId)) ?: return null
+    suspend fun journeySnapshot(
+        fromStopId: Int,
+        toStopId: Int,
+        walkingMeters: Int = YOL_YURUME_ILK,
+    ): ApiSonuc<YolSonucu>? {
+        val son = sonVeriOku(yolculukSnapshotUrl(fromStopId, toStopId, walkingMeters)) ?: return null
         return runCatching {
             val ham = YOL_JSON.decodeFromString<YolWrapper>(son.govde)
             ApiSonuc(
-                YolSonucu(ham.data.items, ham.data.error),
+                YolSonucu(ham.data.items, yolHatasiNormalize(ham.data.error)),
                 snapshotMeta(ham.meta, son.kaydedildiMs),
             )
         }.getOrNull()
     }
 
-    suspend fun lineStops(lineId: Int, direction: Int): ApiSonuc<List<LineStop>> {
-        val url = BASE_URL.toHttpUrl().newBuilder()
+    private fun lineStopsUrl(lineId: Int, direction: Int): String =
+        BASE_URL.toHttpUrl().newBuilder()
             .addPathSegments("v1/lines")
             .addPathSegment(lineId.toString())
             .addPathSegment("stops")
             .addQueryParameter("direction", direction.toString())
             .build()
             .toString()
-        val body = getJson(url, OnbellekPolitikasi.STATIK)
-        val ham = json.decodeFromString<LineStopsWrapper>(body)
-        val duraklar = ham.data.lineStops
-            .map { it.copy(id = it.id.trim(), code = it.code.trim()) }
+
+    private fun lineStopsTemizle(ham: List<LineStop>): List<LineStop> =
+        ham.map { it.copy(id = it.id.trim(), code = it.code.trim()) }
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
             .sortedBy { it.sequenceNo }
-        return ApiSonuc(duraklar, ham.meta)
+
+    suspend fun lineStops(lineId: Int, direction: Int): ApiSonuc<List<LineStop>> {
+        val body = getJson(lineStopsUrl(lineId, direction), OnbellekPolitikasi.HAT_DURAK)
+        val ham = json.decodeFromString<LineStopsWrapper>(body)
+        return ApiSonuc(lineStopsTemizle(ham.data.lineStops), ham.meta)
+    }
+
+    /** Son başarılı lineStops yanıtı diskten (yoksa null); yerel rota fallback'i için. */
+    suspend fun lineStopsSnapshot(lineId: Int, direction: Int): ApiSonuc<List<LineStop>>? {
+        val son = sonVeriOku(lineStopsUrl(lineId, direction)) ?: return null
+        return runCatching {
+            val ham = json.decodeFromString<LineStopsWrapper>(son.govde)
+            ApiSonuc(lineStopsTemizle(ham.data.lineStops), snapshotMeta(ham.meta, son.kaydedildiMs))
+        }.getOrNull()
     }
 
     suspend fun lineVehicles(lineId: Int, direction: Int): ApiSonuc<List<Vehicle>> {
@@ -988,6 +1123,14 @@ private val YOL_JSON = Json { ignoreUnknownKeys = true }
 /** journeys yanıtından data bloğunu çözer (data.error alanı dahil). */
 internal fun yolYanitiniCoz(govde: String): YolVerisi =
     YOL_JSON.decodeFromString<YolWrapper>(govde).data
+
+/**
+ * Zarf hatası normalizasyonu: code=0 ve message/detail boşsa hata yok sayılır.
+ * API başarı yanıtlarında error:{code:0,message:"",detail:""} dönebildiği için
+ * tüketiciler (journeys poll/snapshot) yanlışlıkla hata durumuna düşmesin.
+ */
+internal fun yolHatasiNormalize(hata: YolHatasi?): YolHatasi? =
+    hata?.takeIf { it.code != 0 || it.message.isNotBlank() || it.detail.isNotBlank() }
 
 /**
  * GeoJSON veya format'sız şekil yanıtından nokta listesini çıkarır.

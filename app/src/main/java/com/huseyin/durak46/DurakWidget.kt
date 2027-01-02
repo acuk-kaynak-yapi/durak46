@@ -1,11 +1,14 @@
 package com.huseyin.durak46
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -35,7 +38,6 @@ import java.util.concurrent.TimeUnit
 internal data class WidgetOtobus(
     val hatKodu: String = "",
     val hatAdi: String = "",
-    val kalanMetni: String = "",
     val hedefEpochMs: Long = 0L,
 )
 
@@ -99,12 +101,15 @@ internal object DurakWidgetGuncelleyici {
         idler.forEach { id ->
             runCatching { mgr.updateAppWidget(id, gorunum) }
         }
+        DurakWidgetYonetici.sayacBitisiniPlanla(app, durum)
     }
 
     private fun olustur(context: Context, durum: WidgetDurumu): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_durak46)
         val palet = AyarlarDeposu.tema(context).palet
         val dil = AyarlarDeposu.dil(context)
+        val simdiMs = System.currentTimeMillis()
+        val otobusler = widgetGorunurOtobusler(durum.otobusler, simdiMs)
         fun metin(id: Int, vararg args: Any): String = DurakDilYardimcisi.metin(context, id, *args)
         val acilisNiyeti = PendingIntent.getActivity(
             context,
@@ -124,7 +129,7 @@ internal object DurakWidgetGuncelleyici {
         ).forEach { id -> rv.setOnClickPendingIntent(id, acilisNiyeti) }
 
         // Tema paleti: arka plan, rozet ve tüm metin/kronometre renkleri programatik set edilir.
-        rv.setInt(R.id.widget_kok, "setBackgroundColor", palet.widgetArkaPlan.argbInt())
+        arkaPlanRengi(rv, R.id.widget_kok, palet.widgetArkaPlan.argbInt())
         rv.setTextColor(R.id.widget_baslik, palet.widgetMetin.argbInt())
         rv.setTextColor(R.id.widget_alt_bilgi, palet.widgetSoluk.argbInt())
         rv.setTextColor(R.id.widget_sayac_1, palet.widgetMetin.argbInt())
@@ -135,7 +140,7 @@ internal object DurakWidgetGuncelleyici {
         rv.setTextColor(R.id.widget_kalan_3, palet.widgetMetin.argbInt())
         rv.setTextColor(R.id.widget_mesaj, palet.widgetMetin.argbInt())
         listOf(R.id.widget_rozet_1, R.id.widget_rozet_2, R.id.widget_rozet_3).forEach { id ->
-            rv.setInt(id, "setBackgroundColor", palet.widgetVurgu.argbInt())
+            arkaPlanRengi(rv, id, palet.widgetVurgu.argbInt())
             rv.setTextColor(id, palet.widgetVurguYazi.argbInt())
         }
 
@@ -149,17 +154,16 @@ internal object DurakWidgetGuncelleyici {
         )
         val altBilgi = when {
             !durum.favoriVar -> metin(R.string.widget_favori_aciklama)
-            durum.otobusler.isEmpty() && durum.guncellemeMs == 0L ->
+            otobusler.isEmpty() && durum.guncellemeMs == 0L ->
                 metin(R.string.widget_otobus_getiriliyor)
-            durum.otobusler.isEmpty() -> metin(R.string.widget_yaklasan_yok)
+            otobusler.isEmpty() -> metin(R.string.widget_yaklasan_yok)
             else -> metin(R.string.widget_son_guncelleme, saatMetni(durum.guncellemeMs, dil.locale()))
         }
         rv.setTextViewText(R.id.widget_alt_bilgi, altBilgi)
 
-        val simdiMs = System.currentTimeMillis()
         val simdiElapsedMs = SystemClock.elapsedRealtime()
         for (i in 0..2) {
-            val otobus = durum.otobusler.getOrNull(i)
+            val otobus = otobusler.getOrNull(i)
             val satirId = when (i) {
                 0 -> R.id.widget_satir_1
                 1 -> R.id.widget_satir_2
@@ -182,25 +186,22 @@ internal object DurakWidgetGuncelleyici {
             }
             rv.setTextViewText(rozetId, otobus.hatKodu.ifBlank { "—" })
             rv.setTextViewText(adId, otobus.hatAdi.ifBlank { metin(R.string.hat) })
-            if (i == 0) {
-                val kalanMs = (otobus.hedefEpochMs - simdiMs).coerceAtLeast(0L)
-                val base = simdiElapsedMs + kalanMs
-                rv.setChronometer(R.id.widget_sayac_1, base, "%s", true)
-                rv.setChronometerCountDown(R.id.widget_sayac_1, true)
-            } else {
-                val kalanId = if (i == 1) R.id.widget_kalan_2 else R.id.widget_kalan_3
-                val metin = otobus.kalanMetni.ifBlank {
-                    kalanDakikaMetni(otobus.hedefEpochMs, simdiMs, dil)
-                }
-                rv.setTextViewText(kalanId, metin)
+            val sayacId = when (i) {
+                0 -> R.id.widget_sayac_1
+                1 -> R.id.widget_kalan_2
+                else -> R.id.widget_kalan_3
             }
+            // Üç satır da canlı sayaç: yenileme beklemeden kendiliğinden güncellenir.
+            val base = simdiElapsedMs + (otobus.hedefEpochMs - simdiMs)
+            rv.setChronometer(sayacId, base, null, true)
+            rv.setChronometerCountDown(sayacId, true)
         }
 
         val mesaj = when {
             !durum.favoriVar -> metin(R.string.widget_favori_ekle)
-            durum.otobusler.isEmpty() && durum.guncellemeMs == 0L ->
+            otobusler.isEmpty() && durum.guncellemeMs == 0L ->
                 metin(R.string.widget_otobus_getiriliyor)
-            durum.otobusler.isEmpty() -> metin(R.string.widget_yaklasan_yok)
+            otobusler.isEmpty() -> metin(R.string.widget_yaklasan_yok)
             else -> ""
         }
         if (mesaj.isNotEmpty()) {
@@ -213,7 +214,20 @@ internal object DurakWidgetGuncelleyici {
         }
         return rv
     }
+
+    /** Android 12+ renklendirme XML'deki yuvarlak köşeleri korur; eskisinde düz renge düşülür. */
+    private fun arkaPlanRengi(rv: RemoteViews, id: Int, renk: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            rv.setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(renk))
+        } else {
+            rv.setInt(id, "setBackgroundColor", renk)
+        }
+    }
 }
+
+/** Varış zamanı geçmiş otobüsler gösterilmez; sayaç eksiye düşmez. */
+internal fun widgetGorunurOtobusler(otobusler: List<WidgetOtobus>, simdiMs: Long): List<WidgetOtobus> =
+    otobusler.filter { it.hedefEpochMs > simdiMs }
 
 /**
  * WorkManager planlaması: 15 dk periyot (esneklik 5 dk), ağ bağlıyken çalışır.
@@ -225,6 +239,43 @@ internal object DurakWidgetYonetici {
     private const val KONTROL_PREFS = "durak46_widget_kontrol"
     private const val ANAHTAR_SON_TEK_ISTEK = "son_tek_istek_ms"
     private const val TEK_ISTEK_ARALIGI_MS = 10_000L
+
+    internal const val ACTION_WIDGET_CIZ = "com.huseyin.durak46.action.WIDGET_CIZ"
+    private const val EN_SIK_CEKIM_MS = 15_000L
+
+    /**
+     * En yakın otobüsün varış anında widget'ı yeniden çizdirir. Cihazı uyandırmaz (RTC):
+     * ekran kapalıysa alarm cihaz uyanınca çalışır. Kesin alarm izni yoksa biraz gecikebilir.
+     */
+    fun sayacBitisiniPlanla(context: Context, durum: WidgetDurumu) {
+        runCatching {
+            val app = context.applicationContext
+            val simdi = System.currentTimeMillis()
+            val ilkHedef = widgetGorunurOtobusler(durum.otobusler, simdi)
+                .minOfOrNull { it.hedefEpochMs } ?: return
+            val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val niyet = PendingIntent.getBroadcast(
+                app,
+                0,
+                Intent(app, DurakAlarmReceiver::class.java).setAction(ACTION_WIDGET_CIZ),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (DurakAlarmYonetici.kesinAlarmIzinli(app)) {
+                alarmManager.setExact(AlarmManager.RTC, ilkHedef, niyet)
+            } else {
+                alarmManager.set(AlarmManager.RTC, ilkHedef, niyet)
+            }
+        }
+    }
+
+    /** Sayaç bitti: geçen otobüsü düşür, veri yeterince eskiyse tazesini iste. */
+    fun sayacDoldu(context: Context) {
+        val app = context.applicationContext
+        if (!widgetVarMi(app)) return
+        DurakWidgetGuncelleyici.tumWidgetlariYenile(app)
+        val yas = System.currentTimeMillis() - DurakWidgetDeposu.oku(app).guncellemeMs
+        if (yas >= EN_SIK_CEKIM_MS) tekSeferlikIstek(app)
+    }
 
     fun widgetVarMi(context: Context): Boolean {
         val app = context.applicationContext
@@ -380,7 +431,6 @@ internal object DurakWidgetYenileYardimcisi {
                         .filter { it.timeToStop >= 0 }
                         .sortedBy { it.timeToStop }
                         .take(3)
-                    val dil = AyarlarDeposu.dil(app)
                     val durum = WidgetDurumu(
                         favoriVar = true,
                         stopId = ilk.id,
@@ -391,9 +441,6 @@ internal object DurakWidgetYenileYardimcisi {
                             WidgetOtobus(
                                 hatKodu = bus.busCode,
                                 hatAdi = bus.busName.ifBlank { bus.plate },
-                                kalanMetni = bus.remainingTime.ifBlank {
-                                    kalanDakikaMetni(hedefMs, simdiMs, dil)
-                                },
                                 hedefEpochMs = hedefMs,
                             )
                         },
@@ -408,9 +455,11 @@ internal object DurakWidgetYenileYardimcisi {
                 DurakAlarmYonetici.iptal(app, guncelDurak.id)
             } else {
                 val esikSn = esikDk * 60
-                val yaklasan = sonuc.data
-                    .filter { it.timeToStop >= 0 && it.timeToStop <= esikSn }
-                    .minByOrNull { it.timeToStop }
+                val kayit = DurakAlarmDeposu.oku(app, guncelDurak.id)?.takeIf { it.esikDk == esikDk }
+                val sonBildirilen = kayit?.let {
+                    if (it.tetiklendiMs != null) it.hedefEpochMs else it.sonBildirilenHedefMs
+                }
+                val yaklasan = alarmAdayi(sonuc.data, esikSn, System.currentTimeMillis(), sonBildirilen)
                 if (yaklasan != null) {
                     DurakAlarmYonetici.alarmKur(
                         context = app,

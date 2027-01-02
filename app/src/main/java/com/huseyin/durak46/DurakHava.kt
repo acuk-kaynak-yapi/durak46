@@ -221,7 +221,9 @@ internal object DurakHavaDeposu {
 
 /** Pazar 04:00'a ilk gecikme + 7 gün periyot; ortak hava + offline model meta işi. */
 internal object DurakHavaYonetici {
-    private const val PERIYODIK_AD = "durak46_haftalik_bakim"
+    private const val PERIYODIK_AD = "durak46_haftalik_bakim_v2"
+    /** Flex ile planlanan eski iş; ilk çalışması bir hafta kayıyordu. */
+    private const val ESKI_PERIYODIK_AD = "durak46_haftalik_bakim"
     private const val TEK_AD = "durak46_hava_tek"
 
     fun periyodikPlanla(context: Context) {
@@ -229,16 +231,12 @@ internal object DurakHavaYonetici {
         val havaOto = AyarlarDeposu.havaOto(app)
         val offlineOto = AyarlarDeposu.cevrimdisiOto(app)
         val wm = WorkManager.getInstance(app)
+        wm.cancelUniqueWork(ESKI_PERIYODIK_AD)
         if (!havaOto && !offlineOto) {
             wm.cancelUniqueWork(PERIYODIK_AD)
             return
         }
-        val istek = PeriodicWorkRequestBuilder<DurakHavaYenileWorker>(
-            7,
-            TimeUnit.DAYS,
-            6,
-            TimeUnit.HOURS,
-        )
+        val istek = PeriodicWorkRequestBuilder<DurakHavaYenileWorker>(7, TimeUnit.DAYS)
             .setInitialDelay(pazar0400KalanMs(System.currentTimeMillis()), TimeUnit.MILLISECONDS)
             .setConstraints(
                 Constraints.Builder()

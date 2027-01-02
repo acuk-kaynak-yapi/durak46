@@ -1,7 +1,9 @@
 package com.huseyin.durak46
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class SesliAlarmTest {
     @Test
@@ -42,5 +44,70 @@ class SesliAlarmTest {
             sesliAlarmCumlesi("C30", "Şehir Hastanesi", 3, Dil.TR),
             sesliAlarmCumlesi("C30", "Şehir Hastanesi", 3, Dil.TR, tr),
         )
+    }
+
+    @Test
+    fun sesliAlarmTekSeferOkunur() {
+        assertEquals(1, SESLI_ALARM_TEKRAR_SAYISI)
+    }
+
+    @Test
+    fun ttsDilZinciriIstenenDestekliyseIstenenSecilir() {
+        val istenen = Locale.forLanguageTag("tr-TR")
+        val secim = ttsDilSecimi(
+            istenen = istenen,
+            varsayilan = Locale.US,
+            destekliDiller = listOf("tr", "en"),
+        )
+        assertEquals(TtsDilSecimi.Dil(istenen), secim)
+    }
+
+    @Test
+    fun ttsDilZinciriIstenenYoksaVarsayilanSecilir() {
+        val varsayilan = Locale.forLanguageTag("tr-TR")
+        val secim = ttsDilSecimi(
+            istenen = Locale.GERMAN,
+            varsayilan = varsayilan,
+            destekliDiller = listOf("tr", "en"),
+        )
+        assertEquals(TtsDilSecimi.Dil(varsayilan), secim)
+    }
+
+    @Test
+    fun ttsDilZinciriIstenenVeVarsayilanYoksaUsSecilir() {
+        val secim = ttsDilSecimi(
+            istenen = Locale.GERMAN,
+            varsayilan = Locale.FRENCH,
+            destekliDiller = listOf("en"),
+        )
+        assertEquals(TtsDilSecimi.Dil(Locale.US), secim)
+    }
+
+    @Test
+    fun ttsDilZinciriHicbiriYoksaSesListesindenUygunSesSecilir() {
+        val secim = ttsDilSecimi(
+            istenen = Locale.forLanguageTag("tr-TR"),
+            varsayilan = Locale.US,
+            destekliDiller = emptyList(),
+            kullanilabilirSesler = listOf("de-DE", "tr-TR"),
+        )
+        assertEquals(TtsDilSecimi.Ses("tr"), secim)
+    }
+
+    @Test
+    fun ttsDilZinciriHicbiriYoksaFallbackDoner() {
+        val secim = ttsDilSecimi(
+            istenen = Locale.GERMAN,
+            varsayilan = Locale.FRENCH,
+            destekliDiller = emptyList(),
+            kullanilabilirSesler = emptyList(),
+        )
+        assertEquals(TtsDilSecimi.Yok, secim)
+    }
+
+    @Test
+    fun ttsZamanAsimlariGoAsyncButcesineSigar() {
+        assertTrue(TTS_BASLATMA_ZAMAN_ASIMI_MS + TTS_KONUSMA_ZAMAN_ASIMI_MS <= 10_000L)
+        assertTrue(TTS_BASLATMA_ZAMAN_ASIMI_MS + SES_FALLBACK_SURESI_MS <= 10_000L)
     }
 }

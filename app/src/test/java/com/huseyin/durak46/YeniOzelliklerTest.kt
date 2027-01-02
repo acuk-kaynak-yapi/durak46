@@ -13,11 +13,11 @@ class YeniOzelliklerTest {
 
     @Test
     fun temaAltiTemaVarsayilaniLacivertGece() {
-        assertEquals(12, DurakTemasi.entries.size)
-        assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.varsayilan)
-        assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.fromString(null))
-        assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.fromString(""))
-        assertEquals(DurakTemasi.LACIVERT_GECE, DurakTemasi.fromString("bilinmeyen"))
+        assertEquals(13, DurakTemasi.entries.size)
+        assertEquals(DurakTemasi.MARAS_RENKLI, DurakTemasi.varsayilan)
+        assertEquals(DurakTemasi.MARAS_RENKLI, DurakTemasi.fromString(null))
+        assertEquals(DurakTemasi.MARAS_RENKLI, DurakTemasi.fromString(""))
+        assertEquals(DurakTemasi.MARAS_RENKLI, DurakTemasi.fromString("bilinmeyen"))
     }
 
     @Test
@@ -59,6 +59,27 @@ class YeniOzelliklerTest {
         assertEquals("", YolSonucu(veri.items, veri.error).hataMesaji)
         val detayli = yolYanitiniCoz("""{"data":{"error":{"code":1,"detail":"ayrinti","message":"  "}},"meta":{}}""")
         assertEquals("ayrinti", YolSonucu(detayli.items, detayli.error).hataMesaji)
+    }
+
+    @Test
+    fun journeysCode0BosErrorHataSayilmaz() {
+        val govde = """
+            {"data":{"data":[],"error":{"code":0,"detail":"","message":""}},"meta":{}}
+        """.trimIndent()
+        val veri = yolYanitiniCoz(govde)
+        assertNotNull(veri.error)
+        assertNull(yolHatasiNormalize(veri.error))
+        val sonuc = YolSonucu(veri.items, yolHatasiNormalize(veri.error))
+        assertNull(sonuc.hata)
+        assertEquals("", sonuc.hataMesaji)
+        // code 0 olsa bile message/detail doluysa hata korunur.
+        val dolu = yolHatasiNormalize(YolHatasi(code = 0, detail = "detay", message = "mesaj"))
+        assertNotNull(dolu)
+        assertEquals("mesaj", YolSonucu(emptyList(), dolu).hataMesaji)
+        // code != 0 ve mesajlar bos olsa da hata sayilir.
+        assertNotNull(yolHatasiNormalize(YolHatasi(code = 500, detail = "", message = "")))
+        // Tamamen bos zarf hatasi yok sayilir.
+        assertNull(yolHatasiNormalize(null))
     }
 
     // --- Dil ---

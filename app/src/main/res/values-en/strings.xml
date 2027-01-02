@@ -54,6 +54,7 @@
     <!-- Search -->
     <string name="baslik_arama">Search</string>
     <string name="nasil_giderim">How do I get there?</string>
+    <string name="anasayfa_yolculuk_aciklama">Where to go? See route and fare</string>
     <string name="arama_placeholder">Search lines, stops, places</string>
     <string name="arama_ipucu">Search a line code (e.g. H44, C30), stop name or place.</string>
     <string name="araniyor">Searching…</string>
@@ -140,6 +141,39 @@
     <string name="ucret_bilgi">Fare: %1$s ₺</string>
     <string name="yurume">Walk</string>
     <string name="durak_sayisi_bilgi">%1$d stops</string>
+    <string name="yolcu_tipi">Passenger type</string>
+    <string name="yolcu_tam">Full</string>
+    <string name="yolcu_indirimli">Reduced/Student</string>
+    <string name="yolcu_temassiz">Contactless</string>
+    <string name="yolcu_kisa_tam">Full</string>
+    <string name="yolcu_kisa_indirimli">Reduced</string>
+    <string name="yolcu_kisa_temassiz">Contactless</string>
+    <string name="ucret_tl">₺%1$s</string>
+    <string name="ucret_bilgi_tl">Fare: ₺%1$s</string>
+    <string name="yolcu_ucret_cubugu">Full ₺%1$s • Reduced ₺%2$s • Contactless ₺%3$s</string>
+    <string name="yol_siralama_en_erken">Earliest arrival</string>
+    <string name="yol_siralama_en_az_yurume">Least walking</string>
+    <string name="yol_siralama_en_az_aktarma">Fewest transfers</string>
+    <string name="yurume_mesafe">Walk %1$d m</string>
+    <string name="en_yakin_durak_bilgi">Nearest stop: %1$s • %2$d m walk</string>
+    <string name="yakinda_durak_yok_400">No stop found within %1$d m.</string>
+    <string name="direkt_hat">Direct line: %1$s</string>
+    <string name="direkt_hat_bilgi">This line is common to both stops; tap for line details.</string>
+    <string name="direkt_hat_detay_yok">Could not open line details.</string>
+    <string name="yerel_tahmin">Local estimate</string>
+    <string name="yol_direkt_baslik">Direct line suggestions</string>
+    <string name="yol_haritayi_gizle">Hide map</string>
+    <string name="hat_detayi_ac">Open line details</string>
+    <string name="direkt_yerel_araniyor">Checking direct line / local route…</string>
+    <string name="ucret_dokum">%1$d boardings</string>
+    <string name="ucret_dokum_aktarmali">%1$d boardings • %2$d free transfers</string>
+    <string name="riskli_aktarma">Risky transfer • %1$d min</string>
+    <string name="aktarma_riski">Transfer risk: %1$d min</string>
+    <string name="rota_guncellendi">Route updated • %1$s</string>
+    <string name="kacirdim_baska_rota">I missed it / Find another route</string>
+    <string name="konumum">My location</string>
+    <string name="konumum_bulunamadi">Could not get a stop from your location.</string>
+    <string name="rota_yok">No route: no alternative found between these stops.</string>
 
     <!-- Map -->
     <string name="hat_sekli_getiriliyor">Loading line shape…</string>
@@ -198,6 +232,7 @@
 
     <!-- Settings -->
     <string name="ayarlar_tema">Theme</string>
+    <string name="tema_maras_renkli">Marash Colors</string>
     <string name="tema_lacivert_gece">Navy Night</string>
     <string name="tema_saf_gece">Pure Black</string>
     <string name="tema_acik_mavi">Light Blue</string>
@@ -245,7 +280,7 @@
     <string name="hava_gun_bugun">Today</string>
     <string name="yol_servis_hatasi">Journey service returned an error.</string>
     <string name="ayarlar_sesli_alarm">Voice alarm</string>
-    <string name="ayarlar_sesli_alarm_aciklama">Reads the line, stop and remaining time aloud when the approach alarm fires.</string>
+    <string name="ayarlar_sesli_alarm_aciklama">Reads the line, stop and remaining time aloud once when the approach alarm fires.</string>
     <string name="sesli_alarm_cumle_hatli">Line %1$s is approaching %2$s stop, %3$d min left.</string>
     <string name="sesli_alarm_cumle_hatsiz">Approaching %1$s stop, %2$d min left.</string>
     <string name="tema_gun_batimi">Sunset</string>

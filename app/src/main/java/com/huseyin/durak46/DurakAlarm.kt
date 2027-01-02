@@ -31,6 +31,8 @@ internal data class DurakAlarmKaydi(
     val kesin: Boolean = false,
     val kurulumMs: Long = 0L,
     val tetiklendiMs: Long? = null,
+    /** Bu durakta en son bildirimi gönderilen otobüsün varış hedefi. */
+    val sonBildirilenHedefMs: Long? = null,
 )
 
 internal object DurakAlarmDeposu {
@@ -197,6 +199,9 @@ internal object DurakAlarmYonetici {
                     tetikEpochMs = tetikMs,
                     kesin = kuruldu,
                     kurulumMs = simdiMs,
+                    sonBildirilenHedefMs = mevcut
+                        ?.takeIf { it.esikDk == esikDk }
+                        ?.let { if (it.tetiklendiMs != null) it.hedefEpochMs else it.sonBildirilenHedefMs },
                 ),
             )
             true
@@ -231,11 +236,35 @@ internal object DurakAlarmYonetici {
     }
 }
 
+/** Arka plan kontrol aralığı (15 dk) + esneklik payı: bu kadar ilerideki otobüs için de alarm kurulur. */
+internal const val ALARM_ONDEN_KURMA_SN = 20 * 60
+
+/**
+ * Alarm kurulacak otobüsü seçer: eşik + [ALARM_ONDEN_KURMA_SN] içindeki en yakın otobüs.
+ * Bildirimi zaten gönderilen otobüs (ve ondan önce gelenler) atlanır, sıradakine geçilir.
+ */
+internal fun alarmAdayi(
+    buslar: List<ApproachingBus>,
+    esikSn: Int,
+    simdiMs: Long,
+    sonBildirilenHedefMs: Long?,
+): ApproachingBus? = buslar
+    .filter { it.timeToStop >= 0 && it.timeToStop <= esikSn + ALARM_ONDEN_KURMA_SN }
+    .filter {
+        sonBildirilenHedefMs == null ||
+            simdiMs + it.timeToStop * 1000L > sonBildirilenHedefMs + 120_000L
+    }
+    .minByOrNull { it.timeToStop }
+
 /** Tek seferlik alarmın alıcısı: bildirimi postalar, sesli alarmı başlatır ve widget'ı tazeler. */
 class DurakAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_SES_DURDUR) {
             DurakSesliAlarm.durdur()
+            return
+        }
+        if (intent.action == DurakWidgetYonetici.ACTION_WIDGET_CIZ) {
+            runCatching { DurakWidgetYonetici.sayacDoldu(context) }
             return
         }
         val bekleyen = goAsync()
@@ -263,7 +292,12 @@ class DurakAlarmReceiver : BroadcastReceiver() {
                 hatKodu = hatKodu,
                 kalanSn = kalanSn,
             )
-            DurakWidgetYonetici.widgetTazele(context)
+            // Sıradaki otobüsün alarmı bir sonraki periyodu beklemeden kurulsun.
+            if (DurakWidgetYonetici.widgetVarMi(context)) {
+                DurakWidgetYonetici.widgetTazele(context)
+            } else {
+                DurakWidgetYonetici.tekSeferlikIstek(context, zorla = true)
+            }
             if (AyarlarDeposu.sesliAlarm(context)) {
                 val dil = AyarlarDeposu.dil(context)
                 val kalanDk = ((kalanSn + 59) / 60).coerceAtLeast(1)

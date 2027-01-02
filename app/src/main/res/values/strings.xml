@@ -54,6 +54,7 @@
     <!-- Arama -->
     <string name="baslik_arama">Arama</string>
     <string name="nasil_giderim">Nasıl giderim?</string>
+    <string name="anasayfa_yolculuk_aciklama">Nereden nereye? Güzergâhı ve ücreti gör</string>
     <string name="arama_placeholder">Hat, durak, yer yazınız</string>
     <string name="arama_ipucu">Hat kodu (ör. H44, C30), durak adı veya yer arayın.</string>
     <string name="araniyor">Aranıyor…</string>
@@ -140,6 +141,39 @@
     <string name="ucret_bilgi">Ücret: %1$s ₺</string>
     <string name="yurume">Yürüme</string>
     <string name="durak_sayisi_bilgi">%1$d durak</string>
+    <string name="yolcu_tipi">Yolcu tipi</string>
+    <string name="yolcu_tam">Tam</string>
+    <string name="yolcu_indirimli">İndirimli/Öğrenci</string>
+    <string name="yolcu_temassiz">Temassız</string>
+    <string name="yolcu_kisa_tam">Tam</string>
+    <string name="yolcu_kisa_indirimli">İndirimli</string>
+    <string name="yolcu_kisa_temassiz">Temassız</string>
+    <string name="ucret_tl">₺%1$s</string>
+    <string name="ucret_bilgi_tl">Ücret: ₺%1$s</string>
+    <string name="yolcu_ucret_cubugu">Tam ₺%1$s • İndirimli ₺%2$s • Temassız ₺%3$s</string>
+    <string name="yol_siralama_en_erken">En erken varış</string>
+    <string name="yol_siralama_en_az_yurume">En az yürüme</string>
+    <string name="yol_siralama_en_az_aktarma">En az aktarma</string>
+    <string name="yurume_mesafe">%1$d m yürü</string>
+    <string name="en_yakin_durak_bilgi">En yakın durak: %1$s • %2$d m yürü</string>
+    <string name="yakinda_durak_yok_400">%1$d m içinde durak bulunamadı.</string>
+    <string name="direkt_hat">Direkt hat: %1$s</string>
+    <string name="direkt_hat_bilgi">Bu hat iki durağın kesişiminde ortak; hat detayı için dokunun.</string>
+    <string name="direkt_hat_detay_yok">Hat detayı açılamadı.</string>
+    <string name="yerel_tahmin">Yerel tahmin</string>
+    <string name="yol_direkt_baslik">Direkt hat önerileri</string>
+    <string name="yol_haritayi_gizle">Haritayı gizle</string>
+    <string name="hat_detayi_ac">Hat detayını aç</string>
+    <string name="direkt_yerel_araniyor">Direkt hat / yerel rota aranıyor…</string>
+    <string name="ucret_dokum">%1$d biniş</string>
+    <string name="ucret_dokum_aktarmali">%1$d biniş • %2$d ücretsiz aktarma</string>
+    <string name="riskli_aktarma">Riskli aktarma • %1$d dk</string>
+    <string name="aktarma_riski">Aktarma riski: %1$d dk</string>
+    <string name="rota_guncellendi">Rota güncellendi • %1$s</string>
+    <string name="kacirdim_baska_rota">Kaçırdım / Başka rota bul</string>
+    <string name="konumum">Konumum</string>
+    <string name="konumum_bulunamadi">Konumunuzdan durağa ulaşılamadı.</string>
+    <string name="rota_yok">Rota yok: bu iki durak arasında alternatif bulunamadı.</string>
 
     <!-- Harita -->
     <string name="hat_sekli_getiriliyor">Hat şekli getiriliyor…</string>
@@ -198,6 +232,7 @@
 
     <!-- Ayarlar -->
     <string name="ayarlar_tema">Tema</string>
+    <string name="tema_maras_renkli">Maraş Renkli</string>
     <string name="tema_lacivert_gece">Lacivert Gece</string>
     <string name="tema_saf_gece">Saf Gece</string>
     <string name="tema_acik_mavi">Açık Mavi</string>
@@ -245,7 +280,7 @@
     <string name="hava_gun_bugun">Bugün</string>
     <string name="yol_servis_hatasi">Yolculuk servisi hata döndürdü.</string>
     <string name="ayarlar_sesli_alarm">Sesli alarm</string>
-    <string name="ayarlar_sesli_alarm_aciklama">Yaklaşınca bildir alarmında hat, durak ve kalan süreyi sesli okur.</string>
+    <string name="ayarlar_sesli_alarm_aciklama">Yaklaşınca bildir alarmında hat, durak ve kalan süreyi bir kez sesli söyler.</string>
     <string name="sesli_alarm_cumle_hatli">%1$s hattı %2$s durağına yaklaşıyor, %3$d dakika kaldı.</string>
     <string name="sesli_alarm_cumle_hatsiz">%1$s durağına yaklaşıyor, %2$d dakika kaldı.</string>
     <string name="tema_gun_batimi">Gün Batımı</string>
